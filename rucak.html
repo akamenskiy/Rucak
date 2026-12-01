@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Меню недели Ручак</title>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&amp;family=Sofia+Sans+Extra+Condensed:wght@700;900&amp;display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Эмалированная посуда: холодная белая эмаль, кобальтовая кайма, красный как айвар.
+     Одна колонка по левому краю. Громкий элемент один: название блюда на экране «Сегодня». */
+  --bg: #EEF1F0;
+  --surface: #FAFBF9;
+  --ink: #111A38;
+  --muted: #56607F;
+  --line: #CCD3DE;
+  --rim: #1B3FA8;
+  --hot: #C23A12;
+  --rest: #1F7A4C;
+  --on: #FFFFFF;
+  --speck: rgba(27, 63, 168, .045);
+  --f-display: 'Sofia Sans Extra Condensed', 'HelveticaNeue-CondensedBlack', 'Avenir Next Condensed', 'Roboto Condensed', sans-serif-condensed, 'Arial Narrow', Impact, sans-serif;
+  --f-body: 'Golos Text', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C1330; --surface: #141D45; --ink: #EDF0FA; --muted: #A0AACB; --line: #2C3872;
+    --rim: #93AAFF; --hot: #FF8D61; --rest: #74D6A0; --on: #0C1330; --speck: rgba(255, 255, 255, .06);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C1330; --surface: #141D45; --ink: #EDF0FA; --muted: #A0AACB; --line: #2C3872;
+  --rim: #93AAFF; --hot: #FF8D61; --rest: #74D6A0; --on: #0C1330; --speck: rgba(255, 255, 255, .06);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--speck) 1.2px, transparent 1.7px), radial-gradient(var(--speck) 1px, transparent 1.5px);
+  background-size: 37px 43px, 61px 53px;
+  background-position: 0 0, 19px 27px;
+  color: var(--ink);
+  font: 400 16px/1.5 var(--f-body);
+  -webkit-text-size-adjust: 100%;
+}
+button { font-family: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
+
+/* ── каркас ── */
+.app {
+  height: 100%; max-width: 560px; margin: 0 auto;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  border-top: 6px solid var(--rim);
+}
+@media (min-width: 600px) { .app { border-inline: 1px solid var(--line); } }
+.top { display: flex; align-items: center; gap: 12px; padding: 10px 8px 6px 16px; }
+.brand { font: 900 30px/1 var(--f-display); text-transform: uppercase; letter-spacing: .01em; color: var(--rim); text-decoration: none; }
+.top-date { flex: 1; min-width: 0; text-align: right; color: var(--muted); font-size: 14px; }
+.icon-btn {
+  width: 44px; height: 44px; flex: none; display: grid; place-content: center;
+  background: transparent; border: 0; border-radius: 50%; color: var(--ink); cursor: pointer;
+}
+#view { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 32px; outline: none; }
+.tabs {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  background-color: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.tabs a {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 7px 4px 9px; margin-top: -1px; border-top: 3px solid transparent;
+  color: var(--muted); font-size: 12px; font-weight: 500; text-decoration: none;
+}
+.tabs a[aria-current="page"] { color: var(--rim); border-top-color: var(--rim); font-weight: 600; }
+.loading { color: var(--muted); padding-top: 24px; }
+
+/* ── блюдо ── */
+.status { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-size: 15px; font-weight: 600; }
+.status::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background: currentColor; }
+.is-cook .status { color: var(--hot); }
+.is-rest .status { color: var(--rest); }
+.is-rest .status::before { background: none; box-shadow: inset 0 0 0 3px currentColor; }
+.is-plain .status { color: var(--muted); }
+.dish {
+  margin: 0; font: 900 clamp(54px, 17.5vw, 96px)/.86 var(--f-display);
+  text-transform: uppercase; letter-spacing: -.005em; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
+}
+.dish.long { font-size: clamp(44px, 14vw, 76px); }
+.dish-sub { margin: 12px 0 0; font-size: 17px; line-height: 1.4; color: var(--muted); }
+.sr {
+  display: inline-block; padding: 1px 6px 2px; border: 1px solid var(--line); border-radius: 3px;
+  background-color: var(--surface); color: var(--ink);
+  font: 700 15px/1.2 var(--f-display); letter-spacing: .02em; text-decoration: none;
+}
+.facts { list-style: none; margin: 18px 0 0; padding: 10px 0; display: flex; flex-wrap: wrap; gap: 10px 28px; border-block: 1px solid var(--line); }
+.facts li { font-size: 13px; line-height: 1.3; color: var(--muted); }
+.facts b { display: block; white-space: nowrap; font: 700 26px/1.05 var(--f-display); color: var(--ink); font-variant-numeric: tabular-nums; }
+
+.block { margin-top: 24px; }
+.block > h3, .shop-sec > h2, .sheet-title { margin: 0 0 8px; font: 700 24px/1.1 var(--f-display); letter-spacing: .01em; }
+.ing { list-style: none; margin: 0; padding: 0; }
+.ing li { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; }
+.ing .nm { min-width: 0; }
+.ing .lead { flex: 1; min-width: 16px; border-bottom: 2px dotted var(--line); transform: translateY(-4px); }
+.ing .q { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.szn { margin-left: 4px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--rest); white-space: nowrap; }
+.pantry { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 14px; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; }
+.steps li::before { content: counter(step); font: 900 30px/.95 var(--f-display); color: var(--rim); }
+
+.note { margin-top: 20px; padding: 10px 14px 12px; border-left: 4px solid var(--rim); background-color: var(--surface); }
+.note.hot { border-left-color: var(--hot); }
+.note.rest { border-left-color: var(--rest); }
+.note h3 { margin: 0 0 2px; font: 600 15px/1.35 var(--f-body); }
+.note p { margin: 0; }
+.note .btn { margin-top: 10px; }
+
+.btn {
+  display: inline-block; padding: 12px 16px; border: 1.5px solid var(--rim); border-radius: 8px;
+  background-color: var(--rim); color: var(--on); font: 600 15px/1 var(--f-body); cursor: pointer;
+}
+.btn.ghost { background-color: transparent; color: var(--rim); }
+.link {
+  padding: 4px 0; background: none; border: 0; color: var(--rim); cursor: pointer;
+  font: 600 15px/1.3 var(--f-body); text-decoration: underline; text-underline-offset: 3px;
+}
+
+/* ── переключатель недель ── */
+.seg { display: grid; grid-template-columns: 1fr 1fr; margin: 12px 0 14px; border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.seg button { padding: 8px 6px; background: transparent; border: 0; cursor: pointer; font: 600 14px/1.25 var(--f-body); color: var(--ink); }
+.seg button small { display: block; font-size: 12px; font-weight: 400; opacity: .8; }
+.seg button[aria-pressed="true"] { background-color: var(--ink); color: var(--bg); }
+.lead-text { margin: 0 0 4px; color: var(--muted); font-size: 14px; }
+
+/* ── сегодня: три приёма пищи ── */
+.menu { list-style: none; margin: 4px 0 0; padding: 0; }
+.menu > li { border-bottom: 1px solid var(--line); }
+.mbig { display: block; width: 100%; padding: 14px 0 16px; background: none; border: 0; text-align: left; cursor: pointer; }
+li.mbig { cursor: default; }
+.mb-top { display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.3; }
+.mb-top::before { content: ""; flex: none; width: 12px; height: 12px; border-radius: 50%; background-color: var(--line); }
+.mb-meal { font-weight: 600; }
+.mb-st { color: var(--muted); }
+.is-cook .mb-top::before { background-color: var(--hot); }
+.is-cook .mb-st { color: var(--hot); font-weight: 600; }
+.is-rest .mb-top::before { background: none; box-shadow: inset 0 0 0 3px var(--rest); }
+.is-rest .mb-st { color: var(--rest); font-weight: 600; }
+.mb-name {
+  display: block; margin-top: 8px; font: 900 clamp(44px, 14vw, 72px)/.86 var(--f-display);
+  text-transform: uppercase; letter-spacing: -.005em; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
+}
+.mb-name.long { font-size: clamp(36px, 11.5vw, 58px); }
+.cooknow { margin-top: 28px; }
+.cooknow > h2 { margin: 0; font: 900 30px/1 var(--f-display); letter-spacing: .005em; text-wrap: balance; }
+.cooknow > .dish-sub { margin-top: 8px; font-size: 15px; }
+
+/* ── неделя ── */
+.week { list-style: none; margin: 6px 0 0; padding: 0; }
+.dayrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.day {
+  width: 52px; height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border: 2px solid var(--rim); border-radius: 8px; color: var(--rim); line-height: 1;
+}
+.day .wd { font-size: 12px; font-weight: 600; }
+.day .dn { font: 900 26px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.day.today { border-color: var(--hot); background-color: var(--hot); color: var(--on); }
+.meals { display: grid; min-width: 0; }
+.mrow {
+  display: grid; grid-template-columns: 10px 58px minmax(0, 1fr) auto; gap: 8px; align-items: baseline;
+  width: 100%; padding: 8px 0; background: none; border: 0; text-align: left; font: inherit; color: inherit;
+}
+button.mrow { cursor: pointer; }
+.mk { width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; align-self: start; }
+.mk.bf { background-color: var(--line); }
+.mk.cook { background-color: var(--hot); }
+.mk.rest { box-shadow: inset 0 0 0 2.5px var(--rest); }
+.ml { font-size: 13px; color: var(--muted); }
+.mn { font-weight: 600; line-height: 1.3; overflow-wrap: break-word; }
+.mn.none { font-weight: 400; color: var(--muted); }
+.mx { font-size: 12px; color: var(--hot); font-weight: 600; white-space: nowrap; }
+.legend { margin: 14px 0 16px; font-size: 13px; color: var(--muted); }
+
+/* ── покупки ── */
+.progress { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.bar { flex: 1; height: 6px; border-radius: 3px; background-color: var(--line); overflow: hidden; }
+.bar i { display: block; width: 0; height: 100%; background-color: var(--rim); }
+.shop-sec { margin-top: 22px; }
+.shop-sec > h2 { margin-bottom: 2px; }
+.shop-sec.late > h2 { color: var(--hot); }
+.row { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.row input {
+  -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin: 0; cursor: pointer;
+  display: grid; place-content: center; border: 2px solid var(--ink); border-radius: 6px; background-color: var(--surface);
+}
+.row input::after { content: ""; width: 7px; height: 12px; border: solid var(--on); border-width: 0 3px 3px 0; transform: translateY(-1px) rotate(45deg); opacity: 0; }
+.row input:checked { background-color: var(--rim); border-color: var(--rim); }
+.row input:checked::after { opacity: 1; }
+.row .nm { min-width: 0; line-height: 1.3; }
+.row .nm .sr { display: block; width: fit-content; margin-top: 4px; }
+.row .q { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.row .when { display: block; font-size: 12px; color: var(--hot); }
+.row input:checked ~ .nm, .row input:checked ~ .q { opacity: .45; }
+.row input:checked ~ .nm { text-decoration: line-through; }
+.hint { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.copybox { width: 100%; min-height: 240px; margin-top: 10px; padding: 10px; border: 1.5px solid var(--line); border-radius: 8px; background-color: var(--surface); color: var(--ink); font: 400 14px/1.45 var(--f-body); }
+
+/* ── нижний лист ── */
+.sheet { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; background-color: rgba(8, 12, 32, .55); }
+.sheet-panel {
+  width: min(560px, 100%); max-height: 94%; display: flex; flex-direction: column; overflow: hidden;
+  background-color: var(--bg); border-top: 6px solid var(--rim); border-radius: 14px 14px 0 0;
+}
+.sheet-head { flex: none; display: flex; justify-content: flex-end; padding: 4px 8px 0; }
+#sheetBody { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px calc(28px + env(safe-area-inset-bottom, 0px)); }
+#sheetBody .status { margin-top: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-panel { animation: rise .18s ease-out; }
+  @keyframes rise { from { transform: translateY(28px); opacity: .5; } to { transform: none; opacity: 1; } }
+}
+
+/* ── настройки ── */
+.set { display: grid; gap: 24px; }
+.set fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.set legend { padding: 0; margin-bottom: 10px; font-weight: 600; }
+.stepper { display: inline-flex; align-items: center; gap: 16px; }
+.stepper button { width: 46px; height: 46px; border: 2px solid var(--rim); border-radius: 50%; background: transparent; color: var(--rim); font: 600 24px/1 var(--f-body); cursor: pointer; }
+.stepper button:disabled { opacity: .35; cursor: default; }
+.stepper output { min-width: 1.2em; text-align: center; font: 900 40px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink); font: 500 15px/1 var(--f-body); cursor: pointer; }
+.chip[aria-pressed="true"] { background-color: var(--ink); color: var(--bg); }
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <a class="brand" href="#today">Ручак</a>
+    <span class="top-date" id="topDate"></span>
+    <button class="icon-btn" type="button" id="btnSettings" data-act="settings" aria-label="Настройки">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="2.5"/><circle cx="9" cy="17" r="2.5"/></svg>
+    </button>
+  </header>
+  <main id="view" tabindex="-1"><p class="loading">Собираю меню…</p></main>
+  <nav class="tabs" aria-label="Разделы">
+    <a href="#today" data-tab="today">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11h14v5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z"/><path d="M2.5 11h19M9 7V5M15 7V5"/></svg>
+      Сегодня
+    </a>
+    <a href="#week" data-tab="week">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+      Неделя
+    </a>
+    <a href="#list" data-tab="list">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h11M10 12h11M10 18h11M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>
+      Покупки
+    </a>
+  </nav>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden>
+  <div class="sheet-panel">
+    <div class="sheet-head">
+      <button class="icon-btn" type="button" id="sheetClose" data-act="close" aria-label="Закрыть">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+<script>
+// ───────── Продукты ─────────
+// id: [название, как написано на ценнике в Сербии, отдел, единица, опции]
+// m — месяцы сезона (для свежего сезонного), per — скоропортящееся
+const RAW_ING = {
+  // овощи и зелень
+  luk:        ['Лук репчатый', 'crni luk', 'veg', 'pc'],
+  beliluk:    ['Чеснок', 'beli luk', 'veg', 'clove'],
+  sargarepa:  ['Морковь', 'šargarepa', 'veg', 'pc'],
+  krompir:    ['Картофель', 'krompir', 'veg', 'g'],
+  kupus:      ['Капуста белокочанная', 'kupus', 'veg', 'g'],
+  kkglavica:  ['Квашеная капуста, целый кочан', 'kiseli kupus, glavica', 'veg', 'pc', { m: '10-4' }],
+  kkrezani:   ['Квашеная капуста, резаная', 'kiseli kupus, rezani', 'veg', 'g', { m: '10-4' }],
+  cvekla:     ['Свёкла', 'cvekla', 'veg', 'g', { m: '9-4' }],
+  praziluk:   ['Лук-порей', 'praziluk', 'veg', 'pc', { m: '9-3' }],
+  kelj:       ['Савойская капуста', 'kelj', 'veg', 'g', { m: '10-3' }],
+  spanac:     ['Шпинат, свежий', 'spanać', 'veg', 'g', { m: '3-5', per: 1 }],
+  mladiluk:   ['Зелёный лук', 'mladi luk', 'veg', 'bunch', { m: '3-6', per: 1 }],
+  rotkvice:   ['Редис', 'rotkvice', 'veg', 'bunch', { m: '3-6', per: 1 }],
+  mladikupus: ['Молодая капуста', 'mladi kupus', 'veg', 'g', { m: '5-6' }],
+  mladikrompir: ['Молодой картофель', 'mladi krompir', 'veg', 'g', { m: '5-7' }],
+  paradajz:   ['Помидоры', 'paradajz', 'veg', 'g', { m: '6-10' }],
+  paprika:    ['Перец сладкий', 'paprika babura', 'veg', 'pc', { m: '6-10' }],
+  patlidzan:  ['Баклажаны', 'plavi patlidžan', 'veg', 'pc', { m: '7-10' }],
+  tikvica:    ['Кабачки', 'tikvice', 'veg', 'pc', { m: '5-10' }],
+  krastavac:  ['Огурцы', 'krastavac', 'veg', 'pc', { m: '5-9' }],
+  boranija:   ['Стручковая фасоль, свежая или замороженная', 'boranija', 'veg', 'g'],
+  bundeva:    ['Тыква', 'bundeva', 'veg', 'g', { m: '9-1' }],
+  karfiol:    ['Цветная капуста', 'karfiol', 'veg', 'g', { m: '9-12' }],
+  blitva:     ['Блитва или шпинат, можно замороженный', 'blitva / spanać', 'veg', 'g', { per: 1 }],
+  sampinjoni: ['Шампиньоны', 'šampinjoni', 'veg', 'g', { per: 1 }],
+  zelen:      ['Коренья для супа, набор', 'veza zeleni', 'veg', 'pc'],
+  persun:     ['Петрушка', 'peršun', 'veg', 'bunch'],
+  mirodjija:  ['Укроп', 'mirođija', 'veg', 'bunch', { m: '5-9' }],
+  limun:      ['Лимон', 'limun', 'veg', 'pc'],
+  jabuka:     ['Яблоки', 'jabuke', 'veg', 'pc', { m: '9-4' }],
+  kruska:     ['Груши', 'kruške', 'veg', 'pc', { m: '8-10' }],
+  sljive:     ['Сливы', 'šljive', 'veg', 'g', { m: '8-9', per: 1 }],
+  breskva:    ['Персики', 'breskve', 'veg', 'pc', { m: '7-8', per: 1 }],
+  maline:     ['Малина', 'maline', 'veg', 'g', { m: '6-7', per: 1 }],
+  jagode:     ['Клубника', 'jagode', 'veg', 'g', { m: '5-6', per: 1 }],
+  // мясо и птица
+  mleveno:    ['Фарш смешанный', 'mleveno meso, mešano', 'meat', 'g', { per: 1 }],
+  junmleveno: ['Фарш говяжий', 'mleveno juneće meso', 'meat', 'g', { per: 1 }],
+  junetina:   ['Говядина для тушения', 'junetina za gulaš', 'meat', 'g', { per: 1 }],
+  svinjetina: ['Свинина, лопатка или шея', 'svinjska plećka / vrat', 'meat', 'g', { per: 1 }],
+  vrat:       ['Свиная шея ломтями', 'svinjski vrat, šnicle', 'meat', 'g', { per: 1 }],
+  dimrebra:   ['Копчёные свиные рёбра', 'dimljena rebra', 'meat', 'g'],
+  slanina:    ['Бекон копчёный', 'dimljena slanina', 'meat', 'g'],
+  kobasice:   ['Колбаски для жарки', 'kobasice za pečenje', 'meat', 'g'],
+  sunka:      ['Ветчина нарезанная', 'šunka', 'meat', 'g'],
+  pljeskavice:['Плескавицы готовые', 'pljeskavice', 'meat', 'pc', { per: 1 }],
+  batak:      ['Куриные бёдра и голени', 'pileći bataci i karabataci', 'meat', 'g', { per: 1 }],
+  pilfile:    ['Куриное филе', 'pileći file', 'meat', 'g', { per: 1 }],
+  curfile:    ['Филе индейки', 'ćureći file', 'meat', 'g', { per: 1 }],
+  // рыба
+  oslic:      ['Хек, филе замороженное', 'oslić, file', 'fish', 'g'],
+  pastrmka:   ['Форель потрошёная', 'pastrmka', 'fish', 'pc', { per: 1 }],
+  skusa:      ['Скумбрия', 'skuša', 'fish', 'g', { per: 1 }],
+  // молочное и яйца
+  jaja:       ['Яйца', 'jaja', 'dairy', 'pc'],
+  mleko:      ['Молоко', 'mleko', 'dairy', 'ml'],
+  kpavlaka:   ['Сметана', 'kisela pavlaka', 'dairy', 'g'],
+  pavlakakuv: ['Сливки для готовки', 'pavlaka za kuvanje', 'dairy', 'ml'],
+  jogurt:     ['Йогурт питьевой', 'jogurt', 'dairy', 'ml'],
+  kefir:      ['Кефир', 'kefir', 'dairy', 'ml'],
+  belisir:    ['Белый сыр вроде феты', 'beli sir / feta', 'dairy', 'g'],
+  sitansir:   ['Творог зернистый', 'sitan sir', 'dairy', 'g'],
+  kackavalj:  ['Твёрдый сыр', 'kačkavalj', 'dairy', 'g'],
+  parmezan:   ['Пармезан или грана падано', 'parmezan / grana padano', 'dairy', 'g'],
+  kajmak:     ['Каймак', 'kajmak', 'dairy', 'g'],
+  puter:      ['Сливочное масло', 'puter', 'dairy', 'g'],
+  kore:       ['Тесто фило, коры для питы', 'kore za pitu', 'dairy', 'g'],
+  // бакалея
+  pirinac:    ['Рис', 'pirinač', 'groc', 'g'],
+  spagete:    ['Спагетти', 'špagete', 'groc', 'g'],
+  makarone:   ['Макароны, пенне или фузилли', 'makarone', 'groc', 'g'],
+  heljda:     ['Гречка', 'heljda', 'groc', 'g'],
+  palenta:    ['Кукурузная крупа', 'palenta', 'groc', 'g'],
+  rezanci:    ['Лапша для супа', 'rezanci za supu', 'groc', 'g'],
+  ovsene:     ['Овсяные хлопья', 'ovsene pahuljice', 'groc', 'g'],
+  musli:      ['Мюсли', 'musli', 'groc', 'g'],
+  griz:       ['Манная крупа', 'pšenični griz', 'groc', 'g'],
+  orasi:      ['Грецкие орехи', 'orasi', 'groc', 'g'],
+  pasulj:     ['Фасоль белая сухая', 'beli pasulj, tetovac', 'groc', 'g'],
+  socivo:     ['Чечевица красная', 'crveno sočivo', 'groc', 'g'],
+  leblebije:  ['Нут консервированный', 'leblebije, konzerva', 'groc', 'can'],
+  crvpasulj:  ['Фасоль красная консервированная', 'crveni pasulj, konzerva', 'groc', 'can'],
+  kukuruz:    ['Кукуруза консервированная', 'kukuruz šećerac', 'groc', 'can'],
+  pelat:      ['Томаты консервированные', 'paradajz pelat', 'groc', 'can'],
+  pasirani:   ['Томатная пассата', 'pasirani paradajz', 'groc', 'ml'],
+  pire:       ['Томатная паста', 'paradajz pire', 'groc', 'tbsp'],
+  tuna:       ['Тунец консервированный', 'tunjevina, komadi', 'groc', 'can'],
+  masline:    ['Маслины без косточек', 'masline', 'groc', 'g'],
+  kokos:      ['Кокосовое молоко', 'kokosovo mleko', 'groc', 'can'],
+  ajvar:      ['Айвар', 'ajvar', 'groc', 'x'],
+  kiselikrast: ['Огурцы солёные', 'kiseli krastavci', 'groc', 'x'],
+  dzem:       ['Джем', 'džem', 'groc', 'x'],
+  prasak:     ['Разрыхлитель', 'prašak za pecivo', 'groc', 'x'],
+  prezle:     ['Панировочные сухари', 'prezle', 'groc', 'tbsp'],
+  kari:       ['Карри, приправа', 'kari', 'groc', 'tbsp'],
+  kumin:      ['Зира молотая', 'kumin', 'groc', 'tbsp'],
+  soja:       ['Соевый соус', 'soja sos', 'groc', 'tbsp'],
+  // заморозка и хлеб
+  grasak:     ['Горошек замороженный', 'grašak, smrznuti', 'froz', 'g'],
+  hleb:       ['Хлеб', 'hleb', 'bread', 'x', { per: 1 }],
+  lepinje:    ['Лепиньи', 'lepinje', 'bread', 'pc', { per: 1 }],
+  // запасы: в список покупок не попадают
+  ulje:       ['растительное масло', 'ulje', 'pantry', 'x'],
+  biber:      ['чёрный перец', 'biber', 'pantry', 'x'],
+  aleva:      ['молотая паприка', 'aleva paprika', 'pantry', 'tbsp'],
+  lovor:      ['лавровый лист', 'lovor', 'pantry', 'x'],
+  brasno:     ['мука', 'brašno', 'pantry', 'tbsp'],
+  sirce:      ['уксус', 'sirće', 'pantry', 'tbsp'],
+  origano:    ['орегано', 'origano', 'pantry', 'x'],
+  secer:      ['сахар', 'šećer', 'pantry', 'x'],
+  med:        ['мёд', 'med', 'pantry', 'x'],
+  cimet:      ['корица', 'cimet', 'pantry', 'x'],
+};
+
+// ───────── Блюда ─────────
+// Количества — на 4 порции (2 едока × 2 дня). k: 2 — блюдо на два дня, 1 — быстрое на один раз.
+// meal: 'B' — завтрак (slow — для выходных). Супы (тег soup) ставятся только на обед.
+// t — всего минут, a — из них у плиты. m — месяцы, когда блюдо уместно. long — только на выходные.
+// beefok — свинина только в фарше, при «без свинины» берём говяжий.
+// tags — что не должно повторяться в одной неделе (первый тег — основа блюда). x — что содержит.
+const RAW_DISH = [
+  { id: 'sarma', n: 'Сарма', sub: 'голубцы из квашеной капусты с копчёными рёбрами', sr: 'sarma',
+    k: 2, t: 180, a: 40, m: '11-3', long: 1, tags: ['mince', 'kupus'], x: ['pork', 'beef'],
+    ing: [['kkglavica', 1], ['mleveno', 600], ['pirinac', 100], ['luk', 2], ['dimrebra', 300], ['beliluk', 2], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
+    steps: [
+      'Лук мелко нарезать и обжарить до мягкости. Добавить фарш, через 5 минут рис, паприку и перец. Солить осторожно: капуста солёная.',
+      'Кочан разобрать на листья, срезать толстые жилки. Очень кислую капусту промыть.',
+      'На каждый лист положить ложку начинки, свернуть конвертом, края заправить внутрь.',
+      'На дно кастрюли уложить обрезки капусты, сверху плотно сарму швом вниз, между слоями рёбра, чеснок и лавровый лист. Залить водой вровень.',
+      'Тушить на самом слабом огне 2–2,5 часа. Не перемешивать, только встряхивать кастрюлю.',
+    ],
+    keep: 'На второй день сарма вкуснее. Греть прямо в кастрюле на слабом огне, подлив немного воды.' },
+
+  { id: 'podvarak', n: 'Подварак с курицей', sub: 'квашеная капуста, запечённая с куриными бёдрами', sr: 'podvarak',
+    k: 2, t: 80, a: 25, m: '10-4', tags: ['chicken', 'kupus'], x: ['poultry'],
+    ing: [['kkrezani', 1000], ['batak', 1000], ['luk', 2], ['beliluk', 3], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
+    steps: [
+      'Капусту отжать, очень кислую промыть. Лук полукольцами обжарить до золотистого, добавить капусту, паприку и перец, тушить 15 минут.',
+      'Курицу посолить и быстро обжарить до корочки с двух сторон.',
+      'Капусту выложить в форму, вдавить в неё курицу и зубчики чеснока, добавить лавровый лист и полстакана воды.',
+      'Запекать 45–50 минут при 200 °C, пока курица не зарумянится, а капуста не подсохнет по краям.',
+    ],
+    keep: 'Разогревать в духовке или на сковороде под крышкой.' },
+
+  { id: 'pasulj', n: 'Пасуль', sub: 'густой суп из белой фасоли с копчёными рёбрами', sr: 'pasulj',
+    k: 2, t: 120, a: 25, m: '10-4', long: 1, tags: ['beans', 'soup'], x: ['pork'],
+    prep: 'Замочить фасоль в холодной воде на ночь.',
+    ing: [['pasulj', 400], ['dimrebra', 500], ['luk', 2], ['sargarepa', 2], ['beliluk', 4], ['aleva', 1], ['brasno', 1], ['lovor'], ['ulje'], ['hleb']],
+    steps: [
+      'Замоченную фасоль залить свежей водой, довести до кипения, первую воду слить.',
+      'Снова залить двумя литрами воды, добавить рёбра, целую луковицу, морковь кружками и лавровый лист. Варить полтора часа, пока фасоль не станет мягкой.',
+      'Вторую луковицу мелко нарезать и обжарить в масле, добавить муку, через минуту чеснок и паприку, сразу снять с огня.',
+      'Влить зажарку в суп и варить ещё 10 минут. Солить в конце: рёбра солёные.',
+    ],
+    keep: 'За ночь суп загустеет. При разогреве добавить немного воды.' },
+
+  { id: 'prebranac', n: 'Пребранац', sub: 'фасоль, запечённая с луком и паприкой', sr: 'prebranac',
+    k: 2, t: 130, a: 30, m: '9-5', long: 1, tags: ['beans'], x: [],
+    prep: 'Замочить фасоль в холодной воде на ночь.',
+    ing: [['pasulj', 500], ['luk', 5], ['beliluk', 4], ['aleva', 2], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Замоченную фасоль залить водой, после закипания воду сменить. Варить с лавровым листом около часа до мягкости. Отвар сохранить.',
+      'Лук нарезать полукольцами и томить в половине стакана масла 20 минут, пока не станет сладким. В конце добавить чеснок, паприку, перец и соль.',
+      'В форму выложить слоями: фасоль, лук, фасоль, лук. Влить отвар почти вровень.',
+      'Запекать 40–45 минут при 200 °C до корочки.',
+    ],
+    keep: 'Хорош и холодным. Греть в духовке или на сковороде.' },
+
+  { id: 'gulas', n: 'Гуляш', sub: 'из говядины, с макаронами', sr: 'juneći gulaš',
+    k: 2, t: 150, a: 30, m: '9-5', long: 1, tags: ['beef', 'pasta'], x: ['beef'],
+    ing: [['junetina', 800], ['luk', 4], ['sargarepa', 2], ['pire', 2], ['makarone', 400], ['aleva', 2], ['lovor'], ['biber'], ['ulje']],
+    steps: [
+      'Лук мелко нарезать, его должно быть много. Томить в масле 10–15 минут до прозрачности.',
+      'Добавить мясо кубиками по 3 см и обжарить до смены цвета. Снять с огня, вмешать паприку и томатную пасту.',
+      'Влить горячую воду вровень с мясом, добавить морковь, лавровый лист, соль и перец. Тушить под крышкой 2 часа на слабом огне.',
+      'Макароны сварить только на сегодня.',
+    ],
+    keep: 'Соус греть на плите. Макароны сварить свежие, это 10 минут.' },
+
+  { id: 'paprikas', n: 'Куриный паприкаш', sub: 'с картофелем', sr: 'pileći paprikaš',
+    k: 2, t: 60, a: 20, m: 'all', tags: ['chicken', 'potato'], x: ['poultry'],
+    ing: [['batak', 900], ['krompir', 800], ['luk', 2], ['sargarepa', 2], ['pire', 1], ['persun', 0.5], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
+    steps: [
+      'Лук и морковь мелко нарезать и обжарить 5 минут. Добавить курицу, обжарить со всех сторон.',
+      'Снять с огня, вмешать паприку и томатную пасту. Вернуть на огонь, залить горячей водой вровень, тушить 20 минут.',
+      'Добавить картофель крупными кубиками и лавровый лист, варить ещё 20–25 минут до мягкости.',
+      'Посолить, поперчить, посыпать петрушкой.',
+    ],
+    keep: 'Греть на плите. Если загустел, добавить воды.' },
+
+  { id: 'musaka_k', n: 'Мусака с картофелем', sub: 'картофель и фарш под яичной заливкой', sr: 'musaka od krompira',
+    k: 2, t: 90, a: 30, m: 'all', tags: ['mince', 'potato'], x: ['pork', 'beef'], beefok: 1,
+    ing: [['krompir', 1200], ['mleveno', 500], ['luk', 2], ['jaja', 3], ['mleko', 300], ['kpavlaka', 200], ['biber'], ['ulje']],
+    steps: [
+      'Лук мелко нарезать и обжарить, добавить фарш и жарить до рассыпчатости. Посолить, поперчить.',
+      'Картофель нарезать кружками по 3–4 мм. В смазанную форму выложить слоями: картофель, фарш, картофель, фарш, сверху картофель. Каждый слой картофеля слегка посолить.',
+      'Накрыть фольгой и запекать 40 минут при 200 °C.',
+      'Яйца взбить с молоком и сметаной, залить мусаку и запекать без фольги ещё 20–25 минут до румяной корочки.',
+    ],
+    keep: 'Разогревать порциями в духовке или микроволновке.' },
+
+  { id: 'musaka_p', n: 'Мусака с баклажанами', sub: 'баклажаны, фарш и помидоры под сыром', sr: 'musaka od patlidžana',
+    k: 2, t: 90, a: 40, m: '7-10', tags: ['mince', 'eggplant'], x: ['pork', 'beef'], beefok: 1,
+    ing: [['patlidzan', 3], ['mleveno', 500], ['paradajz', 500], ['luk', 2], ['beliluk', 2], ['jaja', 2], ['kpavlaka', 200], ['kackavalj', 100], ['biber'], ['ulje']],
+    steps: [
+      'Баклажаны нарезать кружками по сантиметру, посолить, через 15 минут обсушить. Смазать маслом и запечь 15 минут при 220 °C.',
+      'Лук обжарить, добавить фарш, затем чеснок и нарезанные помидоры. Тушить 10 минут, посолить, поперчить.',
+      'В форму выложить слоями: баклажаны, фарш, баклажаны.',
+      'Залить яйцами, взбитыми со сметаной, посыпать тёртым сыром. Запекать 30–35 минут при 190 °C.',
+    ],
+    keep: 'Разогревать порциями в духовке или микроволновке.' },
+
+  { id: 'punjene', n: 'Фаршированные перцы', sub: 'с фаршем и рисом, в томатном соусе', sr: 'punjene paprike',
+    k: 2, t: 90, a: 30, m: '7-10', tags: ['mince', 'pepper'], x: ['pork', 'beef'], beefok: 1,
+    ing: [['paprika', 10], ['mleveno', 600], ['pirinac', 120], ['luk', 2], ['pasirani', 500], ['persun', 0.5], ['aleva', 1], ['biber'], ['ulje']],
+    steps: [
+      'Лук мелко нарезать и обжарить, добавить фарш, через 5 минут рис, паприку, соль, перец и петрушку.',
+      'У перцев срезать верхушки и вынуть семена. Наполнить начинкой на три четверти: рис разбухнет.',
+      'Поставить перцы в кастрюлю вертикально, залить пассатой и водой почти доверху.',
+      'Тушить под крышкой на слабом огне 50–60 минут.',
+    ],
+    keep: 'Хранить в соусе. Греть на плите под крышкой.' },
+
+  { id: 'djuvec', n: 'Джувеч', sub: 'рис со свининой и овощами из духовки', sr: 'đuveč',
+    k: 2, t: 80, a: 30, m: '7-10', tags: ['pork', 'rice', 'pepper'], x: ['pork'],
+    ing: [['svinjetina', 600], ['pirinac', 250], ['paprika', 3], ['paradajz', 500], ['luk', 2], ['tikvica', 1], ['sargarepa', 1], ['aleva', 1], ['biber'], ['ulje']],
+    steps: [
+      'Свинину кубиками обжарить до корочки. Добавить лук, морковь и перец, жарить ещё 5–7 минут.',
+      'Добавить кабачок, половину помидоров кубиками, паприку, соль и перец. Вмешать сырой рис.',
+      'Переложить в глубокую форму, влить 600 мл горячей воды, сверху разложить остальные помидоры кружками.',
+      'Запекать 40–45 минут при 200 °C, пока рис не впитает жидкость.',
+    ],
+    keep: 'При разогреве сбрызнуть водой и накрыть крышкой.' },
+
+  { id: 'boranija', n: 'Борания', sub: 'тушёная стручковая фасоль с картофелем', sr: 'boranija',
+    k: 2, t: 50, a: 15, m: '5-10', tags: ['greenbeans'], x: [],
+    ing: [['boranija', 800], ['krompir', 600], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 1], ['persun', 0.5], ['kpavlaka', 200], ['aleva', 1], ['ulje'], ['hleb']],
+    steps: [
+      'Лук и морковь обжарить 5 минут, добавить чеснок и паприку.',
+      'Добавить фасоль (у свежей срезать кончики и разломить пополам), картофель кубиками, томаты и соль. Влить воды, чтобы едва покрывала.',
+      'Тушить под крышкой 30–35 минут до мягкости.',
+      'Посыпать петрушкой, подавать со сметаной и хлебом.',
+    ],
+    keep: 'Греть на плите.' },
+
+  { id: 'socivo', n: 'Чорба из чечевицы', sub: 'густой суп из красной чечевицы с томатами', sr: 'čorba od sočiva',
+    k: 2, t: 35, a: 15, m: 'all', tags: ['lentil', 'soup'], x: [],
+    ing: [['socivo', 350], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 1], ['limun', 1], ['kumin', 0.5], ['aleva', 1], ['ulje'], ['hleb']],
+    steps: [
+      'Лук и морковь мелко нарезать и обжарить в масле 5 минут. Добавить чеснок, паприку и зиру.',
+      'Всыпать промытую чечевицу, добавить томаты, влить полтора литра воды. Варить 20–25 минут, пока чечевица не разварится.',
+      'Посолить. Часть супа можно пробить блендером.',
+      'В тарелку выжать лимон, подавать с хлебом.',
+    ],
+    keep: 'В холодильнике суп загустеет. При разогреве разбавить водой.' },
+
+  { id: 'leblebije', n: 'Нут с блитвой', sub: 'в томатном соусе, с рисом', sr: 'leblebije sa blitvom',
+    k: 2, t: 35, a: 15, m: 'all', tags: ['chickpea'], x: [],
+    ing: [['leblebije', 3], ['blitva', 500], ['luk', 2], ['beliluk', 4], ['pelat', 1], ['limun', 1], ['pirinac', 300], ['aleva', 1], ['ulje']],
+    steps: [
+      'Поставить вариться рис, сразу на оба дня.',
+      'Лук обжарить до мягкости, добавить чеснок и паприку, через минуту томаты. Тушить 5 минут.',
+      'Добавить промытый нут и полстакана воды, тушить 10 минут.',
+      'Вмешать нарезанную блитву или шпинат, держать на огне ещё 3–5 минут. Посолить, выжать лимон.',
+    ],
+    keep: 'Нут и рис хранить отдельно, греть на плите.' },
+
+  { id: 'cili', n: 'Чили из красной фасоли', sub: 'с кукурузой и рисом', sr: '',
+    k: 2, t: 35, a: 15, m: 'all', tags: ['beans', 'rice'], x: [],
+    ing: [['crvpasulj', 3], ['kukuruz', 1], ['pelat', 2], ['luk', 2], ['beliluk', 3], ['pirinac', 300], ['kumin', 0.5], ['aleva', 1], ['ulje']],
+    steps: [
+      'Лук обжарить до мягкости, добавить чеснок, паприку и зиру, прогреть минуту.',
+      'Влить томаты и размять их. Добавить промытую фасоль, кукурузу, полстакана воды и соль. Тушить 20 минут.',
+      'Рис сварить сразу на оба дня.',
+    ],
+    keep: 'Чили и рис хранить отдельно, греть с ложкой воды.' },
+
+  { id: 'plov', n: 'Плов', sub: 'со свининой и морковью', sr: '',
+    k: 2, t: 75, a: 30, m: 'all', tags: ['pork', 'rice'], x: ['pork'],
+    ing: [['svinjetina', 700], ['pirinac', 400], ['sargarepa', 4], ['luk', 3], ['beliluk', 8], ['kumin', 1], ['biber'], ['ulje']],
+    steps: [
+      'В казане или толстостенной кастрюле сильно разогреть половину стакана масла. Обжарить свинину кубиками до корочки.',
+      'Добавить лук полукольцами, через 5 минут морковь соломкой. Жарить 10 минут. Добавить зиру, соль и перец.',
+      'Влить кипяток, чтобы покрыл мясо, тушить 20 минут. В центр воткнуть целую головку чеснока.',
+      'Промытый рис выложить ровным слоем, не перемешивая. Долить кипяток на палец выше риса. Варить без крышки, пока вода не уйдёт с поверхности, затем 20 минут под крышкой на минимальном огне.',
+    ],
+    keep: 'Греть на сковороде под крышкой с ложкой воды.' },
+
+  { id: 'borsc', n: 'Борщ', sub: 'с говядиной и сметаной', sr: '',
+    k: 2, t: 120, a: 35, m: '9-4', long: 1, tags: ['beetsoup', 'soup'], x: ['beef'],
+    ing: [['junetina', 600], ['cvekla', 400], ['kupus', 400], ['krompir', 400], ['sargarepa', 1], ['luk', 1], ['beliluk', 3], ['pire', 2], ['kpavlaka', 200], ['sirce', 1], ['lovor'], ['ulje'], ['hleb']],
+    steps: [
+      'Говядину залить 2,5 л холодной воды, довести до кипения, снять пену. Варить полтора часа с лавровым листом.',
+      'Свёклу и морковь натереть, лук нарезать. Обжарить лук с морковью, добавить свёклу, томатную пасту, уксус и половник бульона. Тушить 15 минут.',
+      'В бульон положить картофель кубиками, через 10 минут нашинкованную капусту, ещё через 5 минут свекольную зажарку.',
+      'Варить 10 минут, добавить чеснок, посолить. Дать постоять 15 минут. Подавать со сметаной.',
+    ],
+    keep: 'На второй день борщ вкуснее. Греть, не доводя до бурного кипения.' },
+
+  { id: 'cufte', n: 'Тефтели в томате', sub: 'с картофельным пюре', sr: 'ćufte u paradajz sosu',
+    k: 2, t: 60, a: 35, m: 'all', tags: ['mince', 'potato'], x: ['pork', 'beef'], beefok: 1,
+    ing: [['mleveno', 700], ['krompir', 1200], ['luk', 1], ['beliluk', 3], ['jaja', 1], ['mleko', 150], ['puter', 50], ['pelat', 2], ['prezle', 4], ['biber'], ['ulje']],
+    steps: [
+      'Фарш смешать с тёртой луковицей, яйцом, сухарями, солью и перцем. Скатать шарики размером с грецкий орех.',
+      'Обжарить тефтели до корочки и переложить на тарелку.',
+      'В той же сковороде прогреть чеснок, влить томаты и размять, добавить полстакана воды и соль. Вернуть тефтели, тушить под крышкой 20 минут.',
+      'Картофель отварить и размять с горячим молоком и маслом. Пюре сделать сразу на оба дня.',
+    ],
+    keep: 'Тефтели греть в соусе, пюре с ложкой молока.' },
+
+  { id: 'bolonjeze', n: 'Болоньезе', sub: 'мясной соус на два дня, спагетти каждый день свежие', sr: '',
+    k: 2, t: 50, a: 20, m: 'all', tags: ['mince', 'pasta'], x: ['pork', 'beef'], beefok: 1,
+    ing: [['mleveno', 600], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 2], ['spagete', 500], ['parmezan', 80], ['origano'], ['biber'], ['ulje']],
+    steps: [
+      'Лук и морковь мелко нарезать и обжарить 7–8 минут. Добавить фарш, жарить на сильном огне до рассыпчатости.',
+      'Добавить чеснок, томаты, полстакана воды, соль, перец и орегано. Тушить 30 минут на слабом огне.',
+      'Половину спагетти сварить, смешать с половиной соуса, посыпать сыром.',
+    ],
+    keep: 'Соус убрать в холодильник. Вторую половину спагетти сварить завтра.' },
+
+  { id: 'kupus_sv', n: 'Капуста со свининой', sub: 'тушёная свежая капуста с мясом', sr: 'kupus sa mesom',
+    k: 2, t: 90, a: 25, m: '9-6', tags: ['pork', 'kupus'], x: ['pork'],
+    ing: [['kupus', 1500], ['svinjetina', 700], ['luk', 2], ['sargarepa', 2], ['pire', 2], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Свинину кубиками обжарить до корочки. Добавить лук и морковь, жарить 5 минут.',
+      'Вмешать паприку и томатную пасту, влить стакан воды, тушить 20 минут.',
+      'Добавить капусту крупными квадратами, лавровый лист, соль и перец. Тушить под крышкой 40–45 минут, пару раз перемешать.',
+    ],
+    keep: 'Греть на плите.' },
+
+  { id: 'briam', n: 'Овощи из духовки', sub: 'баклажаны, кабачки, перец и картофель с белым сыром', sr: '',
+    k: 2, t: 75, a: 25, m: '7-10', tags: ['vegbake', 'eggplant', 'pepper'], x: [],
+    ing: [['patlidzan', 2], ['tikvica', 2], ['paprika', 3], ['krompir', 600], ['paradajz', 600], ['luk', 2], ['beliluk', 4], ['belisir', 300], ['origano'], ['ulje'], ['hleb']],
+    steps: [
+      'Овощи нарезать крупно, картофель дольками потоньше. Помидоры натереть на тёрке или мелко нарезать.',
+      'Смешать всё в глубоком противне с половиной стакана масла, чесноком, орегано и солью. Влить полстакана воды.',
+      'Запекать 50–60 минут при 200 °C, один раз перемешать.',
+      'Подавать с белым сыром и хлебом.',
+    ],
+    keep: 'Хороши и холодными.' },
+
+  { id: 'bundeva', n: 'Тыквенный суп', sub: 'суп-пюре с гренками и белым сыром', sr: 'krem čorba od bundeve',
+    k: 2, t: 45, a: 20, m: '9-1', tags: ['pumpkin', 'soup'], x: [],
+    ing: [['bundeva', 1200], ['krompir', 300], ['luk', 2], ['sargarepa', 2], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 200], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук обжарить до мягкости. Добавить тыкву, картофель и морковь кубиками, чеснок.',
+      'Залить водой вровень с овощами, посолить, варить 20–25 минут.',
+      'Пробить блендером, влить сливки и прогреть. Поперчить.',
+      'Хлеб нарезать кубиками и подсушить на сухой сковороде. В тарелку положить гренки и раскрошенный сыр.',
+    ],
+    keep: 'Гренки завтра сделать свежие.' },
+
+  { id: 'zeljanica', n: 'Пита со шпинатом', sub: 'слоёный пирог с зеленью и белым сыром', sr: 'zeljanica',
+    k: 2, t: 70, a: 25, m: 'all', tags: ['pie', 'greens'], x: [],
+    ing: [['kore', 500], ['blitva', 500], ['belisir', 400], ['jaja', 4], ['jogurt', 700], ['ulje']],
+    steps: [
+      'Шпинат или блитву нарезать (замороженный разморозить и отжать). Смешать с раскрошенным сыром, тремя яйцами и половиной стакана йогурта.',
+      'Форму смазать маслом. Класть коры по две: сбрызнуть маслом, размазать немного начинки, сверху следующие две. Последний слой — коры.',
+      'Нарезать на квадраты до запекания. Яйцо взбить с половиной стакана йогурта и ложкой масла, залить пирог.',
+      'Выпекать 35–40 минут при 200 °C до золотистой корочки. Подавать с йогуртом.',
+    ],
+    keep: 'Хранить под полотенцем. Хороша холодной, а в духовке согреется за 10 минут.' },
+
+  { id: 'krompir_pap', n: 'Картофельный паприкаш', sub: 'постный, с горошком', sr: 'krompir paprikaš',
+    k: 2, t: 45, a: 15, m: 'all', tags: ['potato', 'peas'], x: [],
+    ing: [['krompir', 1200], ['luk', 2], ['sargarepa', 2], ['beliluk', 2], ['persun', 0.5], ['pire', 1], ['grasak', 300], ['aleva', 2], ['lovor'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук мелко нарезать и обжарить до золотистого, добавить морковь. Снять с огня, вмешать паприку и томатную пасту.',
+      'Добавить картофель крупными кубиками, залить горячей водой чуть выше картофеля. Добавить лавровый лист и соль.',
+      'Варить 20 минут, добавить горошек и чеснок, варить ещё 7–8 минут. Часть картофеля размять прямо в кастрюле, чтобы соус загустел.',
+      'Посыпать петрушкой.',
+    ],
+    keep: 'Греть на плите, при необходимости добавить воды.' },
+
+  { id: 'karfiol', n: 'Макароны с цветной капустой', sub: 'запечённые под сырным соусом', sr: '',
+    k: 2, t: 55, a: 25, m: '9-12', tags: ['pastabake', 'pasta', 'cauli'], x: [],
+    ing: [['karfiol', 800], ['makarone', 400], ['mleko', 600], ['puter', 50], ['kackavalj', 250], ['brasno', 2], ['biber']],
+    steps: [
+      'Цветную капусту разобрать на соцветия. Макароны варить на 2 минуты меньше, чем указано на пачке, за 5 минут до конца добавить к ним капусту. Откинуть.',
+      'Растопить масло, вмешать муку, понемногу влить молоко, помешивая. Варить до загустения. Вмешать две трети тёртого сыра, соль и перец.',
+      'Смешать макароны и капусту с соусом, выложить в форму, посыпать остальным сыром.',
+      'Запекать 20–25 минут при 200 °C до корочки.',
+    ],
+    keep: 'Греть в духовке или микроволновке с ложкой молока.' },
+
+  { id: 'makarone_sir', n: 'Макароны с сыром', sub: 'запеканка с белым сыром и яйцами', sr: 'makarone sa sirom',
+    k: 2, t: 50, a: 15, m: 'all', tags: ['pastabake', 'pasta'], x: [],
+    ing: [['makarone', 500], ['belisir', 400], ['jaja', 4], ['kpavlaka', 400], ['mleko', 200], ['puter', 30]],
+    steps: [
+      'Макароны отварить на 2 минуты меньше, чем указано на пачке. Откинуть, вмешать сливочное масло.',
+      'Сыр раскрошить, смешать с яйцами, сметаной и молоком. Соединить с макаронами.',
+      'Выложить в смазанную форму и запекать 30 минут при 200 °C до золотистой корочки.',
+    ],
+    keep: 'Хороши и холодными. Греть в духовке или на сковороде.' },
+
+  { id: 'grasak', n: 'Горошек с индейкой', sub: 'тушёный, с картофелем и морковью', sr: 'grašak sa mesom',
+    k: 2, t: 45, a: 20, m: 'all', tags: ['turkey', 'peas'], x: ['poultry'],
+    ing: [['curfile', 700], ['krompir', 400], ['luk', 2], ['sargarepa', 2], ['persun', 0.5], ['grasak', 800], ['brasno', 1], ['aleva', 0.5], ['biber'], ['ulje']],
+    steps: [
+      'Индейку кубиками обжарить до золотистого. Добавить лук и морковь, жарить 5 минут.',
+      'Вмешать муку и паприку, влить 600 мл горячей воды, добавить картофель мелкими кубиками. Тушить 15 минут.',
+      'Всыпать горошек, не размораживая, варить ещё 10 минут. Посолить, поперчить, добавить петрушку.',
+    ],
+    keep: 'Греть на плите.' },
+
+  { id: 'bataci', n: 'Курица с картофелем', sub: 'запечённые на одном противне, с капустным салатом', sr: 'bataci sa krompirom',
+    k: 2, t: 70, a: 15, m: 'all', tags: ['chicken', 'potato'], x: ['poultry'],
+    ing: [['batak', 1200], ['krompir', 1200], ['kupus', 500], ['luk', 2], ['beliluk', 6], ['aleva', 1], ['sirce', 1], ['biber'], ['ulje']],
+    steps: [
+      'Картофель нарезать дольками, лук крупно. Смешать на противне с маслом, солью, паприкой и неочищенными зубчиками чеснока.',
+      'Курицу натереть солью, перцем и паприкой, выложить поверх кожей вверх.',
+      'Запекать 50–55 минут при 200 °C, картофель один раз перемешать.',
+      'Половину капусты тонко нашинковать, помять с солью, заправить маслом и уксусом.',
+    ],
+    keep: 'Греть в духовке 10–15 минут, кожа снова станет хрустящей. Салат нарезать свежий.' },
+
+  { id: 'kari', n: 'Куриное карри', sub: 'на кокосовом молоке, с рисом', sr: '',
+    k: 2, t: 40, a: 20, m: 'all', tags: ['chicken', 'rice'], x: ['poultry'],
+    ing: [['pilfile', 700], ['luk', 2], ['beliluk', 3], ['pirinac', 350], ['pelat', 1], ['kokos', 1], ['kari', 2], ['ulje']],
+    steps: [
+      'Лук обжарить до мягкости, добавить чеснок и карри, прогреть минуту.',
+      'Добавить курицу кубиками и обжарить, пока не побелеет.',
+      'Влить томаты и кокосовое молоко, посолить. Тушить 15–20 минут без крышки, пока соус не загустеет.',
+      'Рис сварить сразу на оба дня.',
+    ],
+    keep: 'Соус и рис хранить отдельно, греть с ложкой воды.' },
+
+  // ───── супы: только на обед ─────
+  { id: 'pilsupa', n: 'Куриный суп', sub: 'с лапшой и кореньями', sr: 'pileća supa sa rezancima',
+    k: 2, t: 60, a: 15, m: 'all', tags: ['noodlesoup', 'soup'], x: ['poultry'],
+    ing: [['batak', 600], ['zelen', 1], ['luk', 1], ['persun', 0.5], ['rezanci', 120], ['lovor'], ['biber']],
+    steps: [
+      'Курицу залить двумя литрами холодной воды, довести до кипения, снять пену.',
+      'Добавить целую луковицу, коренья из набора крупными кусками, лавровый лист и соль. Варить 40 минут на слабом огне.',
+      'Курицу вынуть и разобрать на волокна, лук выбросить. Мясо вернуть в бульон.',
+      'Половину лапши сварить прямо в порции на сегодня, 3–4 минуты. Посыпать петрушкой.',
+    ],
+    keep: 'Бульон хранить без лапши. Завтра довести до кипения и сварить в нём вторую половину лапши.' },
+
+  { id: 'frikadelki', n: 'Суп с фрикадельками', sub: 'с картофелем и рисом', sr: '',
+    k: 2, t: 40, a: 20, m: 'all', tags: ['meatballsoup', 'soup'], x: ['pork', 'beef'], beefok: 1,
+    ing: [['mleveno', 400], ['krompir', 400], ['sargarepa', 2], ['luk', 1], ['persun', 0.5], ['pirinac', 60], ['lovor'], ['biber'], ['ulje']],
+    steps: [
+      'Лук и морковь мелко нарезать и обжарить 5 минут в кастрюле.',
+      'Влить 1,8 л кипятка, добавить картофель кубиками, рис, лавровый лист и соль. Варить 10 минут.',
+      'Фарш посолить и поперчить. Мокрыми руками скатать шарики размером с вишню и опустить в суп.',
+      'Варить ещё 10–12 минут. Посыпать петрушкой.',
+    ],
+    keep: 'Рис за ночь разбухнет. При разогреве добавить воды.' },
+
+  { id: 'sci', n: 'Щи', sub: 'из свежей капусты со свининой', sr: '',
+    k: 2, t: 75, a: 20, m: 'all', tags: ['kupus', 'soup'], x: ['pork'],
+    ing: [['svinjetina', 500], ['kupus', 600], ['krompir', 400], ['sargarepa', 1], ['luk', 1], ['kpavlaka', 200], ['pire', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Свинину кубиками залить двумя литрами воды, довести до кипения, снять пену. Варить 40 минут с лавровым листом.',
+      'Лук и морковь обжарить, вмешать томатную пасту.',
+      'В бульон положить картофель кубиками, через 10 минут нашинкованную капусту и зажарку.',
+      'Варить 15 минут, пока капуста не станет мягкой. Посолить, поперчить. Подавать со сметаной.',
+    ],
+    keep: 'На второй день щи вкуснее. Греть на плите.' },
+
+  { id: 'gljive', n: 'Грибной суп', sub: 'из шампиньонов, с картофелем и лапшой', sr: 'čorba od pečuraka',
+    k: 2, t: 40, a: 20, m: 'all', tags: ['mushroom', 'soup'], x: [],
+    ing: [['sampinjoni', 500], ['krompir', 500], ['sargarepa', 1], ['luk', 1], ['persun', 0.5], ['pavlakakuv', 200], ['puter', 30], ['rezanci', 80], ['lovor'], ['biber']],
+    steps: [
+      'Грибы пластинами обжарить в кастрюле на сливочном масле до румяности. Добавить лук и морковь, жарить ещё 5 минут.',
+      'Влить 1,7 л кипятка, добавить картофель кубиками, лавровый лист и соль. Варить 15 минут.',
+      'Всыпать лапшу, через 3 минуты влить сливки и снять с огня.',
+      'Поперчить, посыпать петрушкой.',
+    ],
+    keep: 'Лапша за ночь разбухнет. При разогреве добавить воды и не кипятить долго.' },
+
+  { id: 'minestrone', n: 'Минестроне', sub: 'овощной суп с фасолью и макаронами', sr: '',
+    k: 2, t: 40, a: 20, m: 'all', tags: ['minestrone', 'soup'], x: [],
+    ing: [['krompir', 300], ['kupus', 300], ['sargarepa', 2], ['luk', 1], ['beliluk', 2], ['parmezan', 50], ['makarone', 150], ['crvpasulj', 1], ['pelat', 1], ['origano'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук, морковь и чеснок мелко нарезать и обжарить 5 минут в кастрюле.',
+      'Добавить картофель кубиками, нашинкованную капусту, томаты и 1,7 л воды. Посолить, варить 15 минут.',
+      'Добавить промытую фасоль и макароны, варить до готовности макарон.',
+      'Посыпать орегано и тёртым сыром, подавать с хлебом.',
+    ],
+    keep: 'Макароны впитают бульон. При разогреве добавить воды.' },
+
+  { id: 'ribcorba', n: 'Рыбная чорба', sub: 'из хека, с картофелем и томатами', sr: 'riblja čorba',
+    k: 2, t: 40, a: 20, m: 'all', tags: ['fishsoup', 'soup'], x: ['fish'],
+    ing: [['oslic', 600], ['krompir', 500], ['sargarepa', 2], ['luk', 1], ['beliluk', 2], ['persun', 0.5], ['limun', 1], ['pelat', 1], ['aleva', 1], ['lovor'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук и морковь обжарить 5 минут, добавить чеснок и паприку.',
+      'Влить томаты и полтора литра воды, добавить картофель кубиками, лавровый лист и соль. Варить 15 минут.',
+      'Положить рыбу крупными кусками, можно не размораживая. Варить 8–10 минут, не перемешивая.',
+      'Выжать лимон, посыпать петрушкой.',
+    ],
+    keep: 'Греть осторожно и не кипятить, чтобы рыба не развалилась.' },
+
+  { id: 'karfiolsup', n: 'Суп из цветной капусты', sub: 'суп-пюре с сыром', sr: '',
+    k: 2, t: 35, a: 15, m: '9-12', tags: ['cauli', 'soup'], x: [],
+    ing: [['karfiol', 1000], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['kackavalj', 100], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук обжарить до мягкости. Добавить капусту соцветиями, картофель кубиками и чеснок.',
+      'Залить водой вровень с овощами, посолить, варить 20 минут.',
+      'Пробить блендером, влить сливки и прогреть. Поперчить.',
+      'В тарелку натереть сыр, подавать с подсушенным хлебом.',
+    ],
+    keep: 'Греть на слабом огне, помешивая.' },
+
+  { id: 'tarator', n: 'Таратор', sub: 'холодный суп из йогурта с огурцом и орехами', sr: 'tarator',
+    k: 2, t: 10, a: 10, m: '5-9', tags: ['tarator', 'soup'], x: [],
+    ing: [['krastavac', 3], ['beliluk', 2], ['mirodjija', 1], ['jogurt', 1000], ['orasi', 60], ['ulje'], ['hleb']],
+    steps: [
+      'Огурцы нарезать мелкими кубиками или натереть, посолить.',
+      'Чеснок растереть с солью, орехи порубить, укроп нарезать.',
+      'Смешать всё с холодным йогуртом. Если густо, добавить холодной воды. Сбрызнуть маслом, подавать с хлебом.',
+    ],
+    keep: 'Хранить в холодильнике, перед подачей перемешать.' },
+
+  { id: 'tikvsup', n: 'Суп из кабачков', sub: 'суп-пюре с белым сыром', sr: '',
+    k: 2, t: 30, a: 15, m: '5-10', tags: ['zucchini', 'soup'], x: [],
+    ing: [['tikvica', 4], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук обжарить до мягкости. Добавить кабачки и картофель кубиками, чеснок.',
+      'Залить водой вровень с овощами, посолить, варить 15 минут.',
+      'Пробить блендером, влить сливки и прогреть.',
+      'В тарелку раскрошить белый сыр, поперчить.',
+    ],
+    keep: 'Греть на слабом огне.' },
+
+  { id: 'krompsup', n: 'Картофельный суп', sub: 'с беконом и сливками', sr: 'krompir čorba',
+    k: 2, t: 40, a: 15, m: 'all', tags: ['potato', 'soup'], x: ['pork'],
+    ing: [['krompir', 900], ['sargarepa', 2], ['luk', 1], ['persun', 0.5], ['slanina', 150], ['pavlakakuv', 200], ['brasno', 1], ['lovor'], ['biber']],
+    steps: [
+      'Бекон нарезать кубиками и вытопить в кастрюле до румяности. Добавить лук и морковь, жарить 5 минут.',
+      'Вмешать муку, влить 1,7 л кипятка, добавить картофель кубиками и лавровый лист. Варить 20 минут.',
+      'Часть картофеля размять прямо в кастрюле, влить сливки и прогреть.',
+      'Посолить, поперчить, посыпать петрушкой.',
+    ],
+    keep: 'Греть на плите, при необходимости добавить воды.' },
+
+  { id: 'paradajzcorba', n: 'Томатная чорба', sub: 'с рисом и сметаной', sr: 'paradajz čorba',
+    k: 2, t: 30, a: 10, m: 'all', tags: ['tomatosoup', 'soup'], x: [],
+    ing: [['luk', 1], ['sargarepa', 1], ['kpavlaka', 200], ['pirinac', 80], ['pasirani', 700], ['brasno', 1], ['secer'], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук и морковь мелко нарезать и обжарить 5 минут. Вмешать муку.',
+      'Влить пассату и литр воды, посолить, добавить щепотку сахара. Довести до кипения.',
+      'Всыпать рис и варить 15 минут.',
+      'Поперчить, подавать со сметаной и хлебом.',
+    ],
+    keep: 'Рис впитает жидкость. При разогреве добавить воды.' },
+
+  // ───── под сезонные продукты ─────
+  { id: 'prazsup', n: 'Суп из лука-порея', sub: 'с картофелем и сливками', sr: 'čorba od praziluka',
+    k: 2, t: 35, a: 15, m: '9-3', tags: ['leek', 'soup'], x: [],
+    ing: [['praziluk', 3], ['krompir', 600], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['puter', 30], ['biber'], ['hleb']],
+    steps: [
+      'Порей разрезать вдоль и промыть от песка. Нарезать полукольцами вместе со светло-зелёной частью.',
+      'В кастрюле растопить масло, томить порей с луком и чесноком 8–10 минут, не давая зарумяниться.',
+      'Добавить картофель кубиками, залить полутора литрами воды, посолить. Варить 20 минут.',
+      'Пробить блендером или размять толкушкой, влить сливки и прогреть. Поперчить.',
+    ],
+    keep: 'Греть на слабом огне, помешивая.' },
+
+  { id: 'zelsci', n: 'Зелёные щи', sub: 'суп из шпината с яйцом и сметаной', sr: '',
+    k: 2, t: 35, a: 15, m: '3-5', tags: ['spinach', 'soup'], x: [],
+    ing: [['spanac', 500], ['krompir', 500], ['sargarepa', 1], ['luk', 1], ['limun', 1], ['jaja', 4], ['kpavlaka', 200], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Яйца сварить вкрутую.',
+      'Лук и морковь обжарить 5 минут в кастрюле. Влить 1,7 л кипятка, добавить картофель кубиками, лавровый лист и соль. Варить 15 минут.',
+      'Шпинат промыть, крупно нарезать и добавить в суп. Варить 3 минуты, выжать половину лимона.',
+      'В тарелку положить половинку яйца и ложку сметаны.',
+    ],
+    keep: 'Яйца хранить отдельно в скорлупе. Суп греть недолго, чтобы шпинат не потемнел.' },
+
+  { id: 'okroska', n: 'Окрошка', sub: 'на кефире, с редисом, огурцом и ветчиной', sr: '',
+    k: 2, t: 30, a: 30, m: '5-6', tags: ['okroshka', 'soup'], x: ['pork'],
+    ing: [['krompir', 500], ['krastavac', 3], ['mladiluk', 1], ['rotkvice', 2], ['mirodjija', 1], ['sunka', 250], ['jaja', 4], ['kefir', 1500], ['kpavlaka', 200], ['hleb']],
+    steps: [
+      'Картофель и яйца отварить и остудить.',
+      'Картофель, яйца, огурцы, редис и ветчину нарезать мелкими кубиками. Зелёный лук и укроп порубить.',
+      'Всё смешать и посолить. Половину убрать в холодильник на завтра.',
+      'В тарелке залить холодным кефиром пополам с холодной водой, добавить сметану.',
+    ],
+    keep: 'Нарезку хранить без кефира и заливать уже в тарелке.' },
+
+  { id: 'prazpita', n: 'Пита с пореем', sub: 'слоёный пирог с луком-пореем и белым сыром', sr: 'pita sa prazilukom',
+    k: 2, t: 70, a: 25, m: '9-3', tags: ['pie', 'leek'], x: [],
+    ing: [['praziluk', 4], ['jaja', 3], ['jogurt', 700], ['belisir', 300], ['kore', 500], ['biber'], ['ulje']],
+    steps: [
+      'Порей разрезать вдоль, промыть и нарезать полукольцами. Томить в масле 10 минут до мягкости, посолить, остудить.',
+      'Смешать порей с раскрошенным сыром, двумя яйцами и половиной стакана йогурта. Поперчить.',
+      'Форму смазать маслом. Класть коры по две: сбрызнуть маслом, размазать немного начинки, сверху следующие две. Последний слой — коры.',
+      'Нарезать на квадраты. Яйцо взбить с половиной стакана йогурта и ложкой масла, залить пирог. Выпекать 35–40 минут при 200 °C. Подавать с йогуртом.',
+    ],
+    keep: 'Хранить под полотенцем. Хороша холодной, а в духовке согреется за 10 минут.' },
+
+  { id: 'kelj', n: 'Кель с говядиной', sub: 'тушёная савойская капуста с мясом и картофелем', sr: 'kelj sa mesom',
+    k: 2, t: 100, a: 25, m: '10-3', tags: ['beef', 'kupus'], x: ['beef'],
+    ing: [['junetina', 600], ['kelj', 1000], ['krompir', 500], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pire', 1], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Говядину кубиками по 2 см обжарить до корочки. Добавить лук и морковь, жарить 5 минут. Вмешать паприку и томатную пасту.',
+      'Залить горячей водой, чтобы покрыла мясо, и тушить под крышкой 50 минут.',
+      'Кель нарезать крупными полосами, толстые жилки срезать. Добавить к мясу вместе с картофелем кубиками, чесноком и лавровым листом. Посолить, поперчить.',
+      'Тушить ещё 25–30 минут, пока картофель не станет мягким.',
+    ],
+    keep: 'Греть на плите. Если загустел, добавить воды.' },
+
+  { id: 'vinegret', n: 'Винегрет с фасолью', sub: 'свёкла, картофель, квашеная капуста и солёные огурцы', sr: '',
+    k: 2, t: 60, a: 20, m: '10-4', tags: ['vinegret', 'beans'], x: [],
+    ing: [['cvekla', 600], ['krompir', 500], ['sargarepa', 2], ['luk', 1], ['kkrezani', 300], ['crvpasulj', 2], ['kiselikrast'], ['ulje'], ['hleb']],
+    steps: [
+      'Свёклу, картофель и морковь отварить в кожуре: картофель и морковь 25 минут, свёклу 45–50. Остудить и очистить.',
+      'Нарезать мелкими кубиками. Свёклу сразу перемешать с ложкой масла, чтобы она не окрасила остальное.',
+      'Добавить три-четыре нарезанных солёных огурца, отжатую капусту, мелко нарезанный лук и промытую фасоль.',
+      'Заправить маслом, посолить. Подавать с хлебом.',
+    ],
+    keep: 'На второй день винегрет вкуснее. Хранить в холодильнике, перед подачей перемешать.' },
+
+  { id: 'bundkari', n: 'Карри из тыквы с нутом', sub: 'на кокосовом молоке, с рисом', sr: '',
+    k: 2, t: 40, a: 20, m: '9-1', tags: ['pumpkin', 'chickpea', 'rice'], x: [],
+    ing: [['bundeva', 800], ['luk', 2], ['beliluk', 3], ['pirinac', 350], ['leblebije', 2], ['pelat', 1], ['kokos', 1], ['kari', 2], ['ulje']],
+    steps: [
+      'Лук обжарить до мягкости, добавить чеснок и карри, прогреть минуту.',
+      'Добавить тыкву кубиками по 2 см, томаты и кокосовое молоко. Посолить, тушить 15 минут.',
+      'Добавить промытый нут и тушить ещё 5–7 минут, пока тыква не станет мягкой.',
+      'Рис сварить сразу на оба дня.',
+    ],
+    keep: 'Карри и рис хранить отдельно, греть с ложкой воды.' },
+
+  { id: 'mladkupus', n: 'Молодая капуста с курицей', sub: 'тушёная, с укропом', sr: 'mladi kupus sa piletinom',
+    k: 2, t: 55, a: 20, m: '5-6', tags: ['chicken', 'kupus'], x: ['poultry'],
+    ing: [['batak', 900], ['mladikupus', 1200], ['luk', 2], ['sargarepa', 2], ['mirodjija', 1], ['pire', 1], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Курицу посолить и обжарить до корочки. Добавить лук и морковь, жарить 5 минут.',
+      'Вмешать паприку и томатную пасту, влить стакан воды, тушить 15 минут.',
+      'Добавить капусту крупными квадратами, лавровый лист, соль и перец. Тушить под крышкой 20–25 минут: молодая капуста готовится быстро.',
+      'Посыпать укропом.',
+    ],
+    keep: 'Греть на плите.' },
+
+  // ───── быстрые, на один раз ─────
+  { id: 'heljda', n: 'Гречка с грибами', sub: 'с жареным луком и сметаной', sr: '',
+    k: 1, t: 30, a: 15, m: 'all', tags: ['buckwheat', 'mushroom'], x: [],
+    ing: [['heljda', 320], ['sampinjoni', 500], ['luk', 2], ['persun', 0.5], ['puter', 40], ['kpavlaka', 200], ['biber'], ['ulje']],
+    steps: [
+      'Гречку промыть, залить двойным объёмом подсоленной воды, варить под крышкой 15 минут. Снять с огня, добавить сливочное масло.',
+      'Лук полукольцами обжарить до золотистого. Добавить грибы пластинами и жарить на сильном огне до румяности. Солить и перчить в конце.',
+      'Смешать с гречкой, посыпать петрушкой, подавать со сметаной.',
+    ] },
+
+  { id: 'pasta_gljive', n: 'Паста с грибами', sub: 'в сливочном соусе', sr: '',
+    k: 1, t: 25, a: 20, m: 'all', tags: ['pasta', 'mushroom'], x: [],
+    ing: [['makarone', 400], ['sampinjoni', 500], ['luk', 1], ['beliluk', 3], ['persun', 0.5], ['pavlakakuv', 400], ['parmezan', 60], ['biber'], ['ulje']],
+    steps: [
+      'Поставить воду для макарон.',
+      'Грибы пластинами обжарить на сильном огне до румяности. Добавить лук и чеснок, через 3 минуты влить сливки. Посолить, поперчить, прогреть 5 минут.',
+      'Макароны сварить и переложить в соус вместе с парой ложек воды от варки.',
+      'Посыпать сыром и петрушкой.',
+    ] },
+
+  { id: 'sataras', n: 'Сатараш с яйцом', sub: 'тушёные перцы и помидоры', sr: 'sataraš',
+    k: 1, t: 30, a: 15, m: '7-10', tags: ['eggs', 'pepper'], x: [],
+    ing: [['paprika', 6], ['paradajz', 600], ['luk', 2], ['jaja', 6], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Лук полукольцами обжарить до мягкости. Добавить перец полосками, тушить 10 минут.',
+      'Добавить помидоры кубиками, соль и перец. Тушить ещё 10 минут, пока не уйдёт лишняя жидкость.',
+      'Сделать лунки, разбить в них яйца, накрыть крышкой на 3–4 минуты.',
+      'Подавать с белым сыром и хлебом.',
+    ] },
+
+  { id: 'tikvice', n: 'Оладьи из кабачков', sub: 'с чесночной сметаной', sr: 'uštipci od tikvica',
+    k: 1, t: 30, a: 30, m: '5-9', tags: ['fritters', 'zucchini'], x: [],
+    ing: [['tikvica', 4], ['beliluk', 2], ['persun', 0.5], ['jaja', 2], ['belisir', 150], ['kpavlaka', 200], ['brasno', 5], ['ulje']],
+    steps: [
+      'Кабачки натереть на крупной тёрке, посолить, через 10 минут крепко отжать.',
+      'Смешать с яйцами, мукой, раскрошенным сыром и петрушкой.',
+      'Жарить небольшие оладьи по 3 минуты с каждой стороны.',
+      'Сметану смешать с тёртым чесноком, это соус.',
+    ] },
+
+  { id: 'fritata', n: 'Фриттата со шпинатом', sub: 'с картофелем и белым сыром', sr: '',
+    k: 1, t: 25, a: 15, m: 'all', tags: ['eggs', 'greens'], x: [],
+    ing: [['jaja', 8], ['krompir', 400], ['blitva', 300], ['luk', 1], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
+    steps: [
+      'Картофель нарезать тонкими ломтиками и обжарить с луком до мягкости, около 10 минут.',
+      'Добавить шпинат и дать ему осесть.',
+      'Влить яйца, взбитые с солью, сверху раскрошить сыр. Готовить под крышкой на слабом огне 8–10 минут, пока верх не схватится.',
+    ] },
+
+  { id: 'kacamak', n: 'Качамак', sub: 'кукурузная каша с белым сыром и каймаком', sr: 'kačamak',
+    k: 1, t: 20, a: 20, m: '10-4', tags: ['polenta'], x: [],
+    ing: [['palenta', 300], ['belisir', 250], ['kajmak', 150], ['puter', 30], ['jogurt', 800]],
+    steps: [
+      'Вскипятить 1,2 л подсоленной воды. Всыпать крупу тонкой струйкой, постоянно помешивая.',
+      'Варить на слабом огне 5–7 минут до густоты, вмешать сливочное масло.',
+      'Разложить по тарелкам, сверху раскрошить сыр и положить ложку каймака. К качамаку подают йогурт.',
+    ] },
+
+  { id: 'oslic', n: 'Хек с картофелем', sub: 'жареное филе, картофель с блитвой и чесноком', sr: 'oslić sa krompirom i blitvom',
+    k: 1, t: 35, a: 20, m: 'all', tags: ['fish'], x: ['fish'],
+    prep: 'Переложить хек из морозилки в холодильник.',
+    ing: [['oslic', 800], ['krompir', 800], ['blitva', 500], ['beliluk', 4], ['limun', 1], ['brasno', 2], ['ulje']],
+    steps: [
+      'Картофель кубиками отварить в подсоленной воде 12–15 минут. За 3 минуты до готовности добавить нарезанную блитву. Откинуть, заправить маслом и чесноком.',
+      'Рыбу обсушить, посолить, обвалять в муке.',
+      'Жарить по 3–4 минуты с каждой стороны до золотистой корочки. Подавать с лимоном.',
+    ] },
+
+  { id: 'pastrmka', n: 'Форель из духовки', sub: 'с картофелем и лимоном', sr: 'pastrmka',
+    k: 1, t: 40, a: 15, m: 'all', tags: ['fish'], x: ['fish'],
+    ing: [['pastrmka', 4], ['krompir', 800], ['limun', 1], ['beliluk', 4], ['persun', 0.5], ['biber'], ['ulje']],
+    steps: [
+      'Картофель дольками смешать с маслом и солью, поставить в духовку на 15 минут при 200 °C.',
+      'Форель посолить снаружи и внутри, в брюшко положить ломтики лимона, чеснок и петрушку.',
+      'Сдвинуть картофель, положить рыбу, запекать ещё 18–20 минут.',
+    ] },
+
+  { id: 'skusa', n: 'Скумбрия из духовки', sub: 'с луком и лимоном, с рисом', sr: 'skuša',
+    k: 1, t: 40, a: 15, m: 'all', tags: ['fish'], x: ['fish'],
+    ing: [['skusa', 1200], ['luk', 2], ['limun', 1], ['persun', 0.5], ['pirinac', 300], ['biber'], ['ulje']],
+    steps: [
+      'Скумбрию выпотрошить, сделать надрезы, натереть солью и перцем. Лук кольцами выложить на противень, сверху рыбу и ломтики лимона. Сбрызнуть маслом.',
+      'Запекать 25 минут при 200 °C.',
+      'Рис отварить, заправить маслом и петрушкой.',
+    ] },
+
+  { id: 'pasta_tuna', n: 'Паста с тунцом', sub: 'с томатами и маслинами', sr: '',
+    k: 1, t: 20, a: 15, m: 'all', tags: ['fish', 'pasta'], x: ['fish'],
+    ing: [['spagete', 400], ['tuna', 2], ['pelat', 1], ['luk', 1], ['beliluk', 3], ['masline', 100], ['persun', 0.5], ['ulje']],
+    steps: [
+      'Поставить вариться спагетти.',
+      'Лук и чеснок обжарить 3 минуты, влить томаты и размять, тушить 8–10 минут.',
+      'Добавить тунец без жидкости и маслины, прогреть 2 минуты.',
+      'Смешать с пастой и ложкой воды от варки, посыпать петрушкой.',
+    ] },
+
+  { id: 'pil_gljive', n: 'Курица с грибами', sub: 'в сливочном соусе, с рисом', sr: '',
+    k: 1, t: 30, a: 25, m: 'all', tags: ['chicken', 'mushroom'], x: ['poultry'],
+    ing: [['pilfile', 600], ['sampinjoni', 300], ['luk', 1], ['persun', 0.5], ['pavlakakuv', 400], ['pirinac', 300], ['biber'], ['ulje']],
+    steps: [
+      'Поставить вариться рис.',
+      'Курицу полосками обжарить на сильном огне до золотистого и переложить на тарелку.',
+      'В той же сковороде обжарить лук и грибы, вернуть курицу, влить сливки. Посолить, поперчить, тушить 5–7 минут.',
+      'Посыпать петрушкой.',
+    ] },
+
+  { id: 'pil_vok', n: 'Курица с капустой', sub: 'с морковью и соевым соусом, с рисом', sr: '',
+    k: 1, t: 25, a: 25, m: 'all', tags: ['chicken', 'kupus'], x: ['poultry'],
+    ing: [['pilfile', 600], ['kupus', 500], ['sargarepa', 2], ['luk', 1], ['beliluk', 3], ['pirinac', 300], ['soja', 4], ['ulje']],
+    steps: [
+      'Поставить вариться рис.',
+      'Курицу тонкими полосками обжарить на очень сильном огне 3–4 минуты и переложить на тарелку.',
+      'Обжарить лук полукольцами, морковь соломкой и тонко нашинкованную капусту 5 минут. Овощи должны остаться хрустящими.',
+      'Вернуть курицу, добавить чеснок и соевый соус, прогреть минуту.',
+    ] },
+
+  { id: 'pljeskavice', n: 'Плескавицы', sub: 'с капустным салатом, айваром и каймаком', sr: 'pljeskavice',
+    k: 1, t: 25, a: 20, m: 'all', tags: ['mince'], x: ['pork', 'beef'],
+    ing: [['pljeskavice', 4], ['kupus', 600], ['luk', 1], ['kajmak', 100], ['ajvar'], ['lepinje', 4], ['sirce', 1], ['ulje']],
+    steps: [
+      'Капусту тонко нашинковать, помять с солью, заправить маслом и уксусом.',
+      'Плескавицы жарить на хорошо разогретой сковороде по 4–5 минут с каждой стороны.',
+      'Лепиньи прогреть на той же сковороде.',
+      'Подавать с мелко нарезанным луком, айваром и каймаком.',
+    ] },
+
+  { id: 'vrat', n: 'Свиная шея', sub: 'на сковороде, с печёным картофелем', sr: 'svinjski vrat',
+    k: 1, t: 35, a: 20, m: 'all', tags: ['pork'], x: ['pork'],
+    ing: [['vrat', 700], ['krompir', 1000], ['beliluk', 3], ['aleva', 0.5], ['biber'], ['ulje']],
+    steps: [
+      'Картофель дольками смешать с маслом, солью и паприкой, запекать 30 минут при 220 °C.',
+      'Мясо посолить и поперчить. Жарить на сильном огне по 3–4 минуты с каждой стороны.',
+      'В конце добавить раздавленный чеснок, снять с огня и дать мясу отдохнуть 5 минут.',
+    ] },
+
+  { id: 'curetina', n: 'Индейка в сметане', sub: 'с паприкой и гречкой', sr: '',
+    k: 1, t: 30, a: 20, m: 'all', tags: ['turkey', 'buckwheat'], x: ['poultry'],
+    ing: [['curfile', 600], ['luk', 1], ['kpavlaka', 200], ['puter', 30], ['heljda', 300], ['aleva', 1], ['brasno', 1], ['biber'], ['ulje']],
+    steps: [
+      'Гречку залить двойным объёмом подсоленной воды и варить под крышкой 15 минут. Добавить сливочное масло.',
+      'Индейку кубиками обжарить до золотистого, добавить лук, жарить 3 минуты.',
+      'Вмешать паприку и муку, влить стакан воды, тушить 8 минут.',
+      'Снять с огня и вмешать сметану. Посолить, поперчить.',
+    ] },
+
+  { id: 'kobasice', n: 'Колбаски с капустой', sub: 'с тушёной квашеной капустой и картофелем', sr: 'kobasice sa kiselim kupusom',
+    k: 1, t: 35, a: 15, m: '10-4', tags: ['pork', 'kupus'], x: ['pork'],
+    ing: [['kobasice', 600], ['kkrezani', 800], ['krompir', 600], ['luk', 1], ['aleva', 0.5], ['lovor'], ['biber'], ['ulje']],
+    steps: [
+      'Картофель отварить в мундире.',
+      'Лук обжарить, добавить отжатую капусту, паприку, лавровый лист и полстакана воды. Тушить 20 минут.',
+      'Колбаски наколоть вилкой и обжарить до румяной корочки, 10–12 минут.',
+    ] },
+
+  { id: 'karbonara', n: 'Карбонара', sub: 'спагетти с беконом, яйцом и сыром', sr: '',
+    k: 1, t: 20, a: 20, m: 'all', tags: ['pork', 'pasta'], x: ['pork'],
+    ing: [['spagete', 400], ['slanina', 200], ['jaja', 4], ['parmezan', 100], ['biber']],
+    steps: [
+      'Поставить вариться спагетти.',
+      'Бекон нарезать брусочками и вытопить на среднем огне до хруста.',
+      'Яйца взбить с тёртым сыром и чёрным перцем.',
+      'Готовую пасту переложить к бекону и снять с огня. Влить яичную смесь и быстро перемешать, добавляя воду от варки, пока соус не станет кремовым.',
+    ] },
+
+  { id: 'raznjici', n: 'Куриные шашлычки', sub: 'с шопским салатом и лепиньей', sr: 'ražnjići, šopska salata',
+    k: 1, t: 30, a: 25, m: '6-9', tags: ['chicken'], x: ['poultry'],
+    ing: [['pilfile', 700], ['paradajz', 500], ['krastavac', 2], ['paprika', 1], ['luk', 1], ['belisir', 200], ['lepinje', 4], ['aleva', 0.5], ['ulje']],
+    steps: [
+      'Курицу кубиками смешать с маслом, солью и паприкой. Нанизать на шпажки или жарить просто кусочками.',
+      'Жарить на сковороде 10–12 минут, переворачивая.',
+      'Помидоры, огурцы, перец и лук нарезать кубиками, заправить маслом и солью, сверху щедро натереть белый сыр.',
+      'Подавать с прогретой лепиньей.',
+    ] },
+  { id: 'prazpasta', n: 'Паста с пореем', sub: 'с беконом, в сливочном соусе', sr: '',
+    k: 1, t: 25, a: 20, m: '9-3', tags: ['pasta', 'leek'], x: ['pork'],
+    ing: [['praziluk', 2], ['slanina', 150], ['pavlakakuv', 300], ['parmezan', 60], ['makarone', 400], ['biber']],
+    steps: [
+      'Поставить воду для макарон.',
+      'Бекон нарезать брусочками и вытопить до румяности. Добавить порей полукольцами, томить 6–7 минут.',
+      'Влить сливки, поперчить, прогреть 3 минуты.',
+      'Макароны сварить и переложить в соус с парой ложек воды от варки. Посыпать сыром.',
+    ] },
+
+  { id: 'spanjaja', n: 'Шпинат с яичницей', sub: 'тушёный шпинат, пюре и яйцо-глазунья', sr: 'spanać sa jajima',
+    k: 1, t: 30, a: 25, m: '3-5', tags: ['spinach', 'eggs'], x: [],
+    ing: [['spanac', 800], ['krompir', 800], ['beliluk', 3], ['jaja', 4], ['mleko', 250], ['puter', 40], ['brasno', 1], ['biber'], ['ulje']],
+    steps: [
+      'Картофель отварить и размять с половиной масла и частью горячего молока.',
+      'Шпинат промыть, обдать кипятком, отжать и порубить.',
+      'В сковороде растопить остальное масло, прогреть чеснок, вмешать муку и влить остаток молока. Добавить шпинат и тушить 5 минут. Посолить, поперчить.',
+      'Пожарить яичницу-глазунью. Подавать шпинат с пюре, сверху яйцо.',
+    ] },
+
+  { id: 'mladkrompir', n: 'Молодой картофель с творогом', sub: 'с укропом, редисом и сметаной', sr: '',
+    k: 1, t: 30, a: 10, m: '5-6', tags: ['potato', 'curd'], x: [],
+    ing: [['mladiluk', 1], ['rotkvice', 1], ['mladikrompir', 1000], ['mirodjija', 1], ['sitansir', 400], ['kpavlaka', 200], ['puter', 40]],
+    steps: [
+      'Картофель хорошо вымыть и отварить в кожуре в подсоленной воде, 15–20 минут.',
+      'Слить воду, добавить сливочное масло и рубленый укроп, встряхнуть кастрюлю.',
+      'Творог смешать со сметаной, зелёным луком и солью. Редис нарезать кружками.',
+      'Подавать картофель с творогом и редисом.',
+    ] },
+
+  { id: 'svinjabuka', n: 'Свинина с яблоками', sub: 'с луком и картофельным пюре', sr: '',
+    k: 1, t: 35, a: 25, m: '9-3', tags: ['pork', 'apple'], x: ['pork'],
+    ing: [['krompir', 800], ['luk', 2], ['jabuka', 3], ['vrat', 700], ['mleko', 150], ['puter', 40], ['biber'], ['ulje']],
+    steps: [
+      'Картофель отварить и размять с горячим молоком и половиной масла.',
+      'Мясо посолить, поперчить и обжарить на сильном огне по 3 минуты с каждой стороны. Переложить на тарелку.',
+      'В той же сковороде на остальном масле обжарить лук полукольцами и яблоки дольками, 6–7 минут, до мягкости.',
+      'Вернуть мясо и прогреть 2 минуты под крышкой.',
+    ] },
+
+  // ───── завтраки: будние ─────
+  { id: 'b_ovsyanka', meal: 'B', n: 'Овсянка с фруктами', sub: 'на молоке, с мёдом', sr: '',
+    k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'], x: [],
+    ing: [['voce'], ['mleko', 900], ['ovsene', 240], ['med']],
+    steps: [
+      'Молоко довести до кипения, всыпать хлопья и щепотку соли. Варить 5 минут, помешивая.',
+      'Фрукты нарезать, ягоды оставить целыми. Добавить в кашу вместе с мёдом.',
+    ] },
+  { id: 'b_jaja', meal: 'B', n: 'Яичница с беконом', sub: 'с хлебом', sr: '',
+    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'], x: ['pork'],
+    ing: [['slanina', 150], ['jaja', 8], ['biber'], ['hleb']],
+    steps: [
+      'Бекон обжарить на сухой сковороде до хруста.',
+      'Разбить яйца и жарить на среднем огне 3–4 минуты. Посолить и поперчить.',
+    ] },
+  { id: 'b_omlet', meal: 'B', n: 'Омлет с сыром', sub: 'с хлебом', sr: '',
+    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'], x: [],
+    ing: [['jaja', 8], ['mleko', 100], ['kackavalj', 120], ['puter', 20], ['hleb']],
+    steps: [
+      'Яйца взбить вилкой с молоком и солью.',
+      'Вылить на сковороду с растопленным маслом. Когда низ схватится, посыпать тёртым сыром и накрыть крышкой на 2–3 минуты.',
+    ] },
+  { id: 'b_tost', meal: 'B', n: 'Горячие бутерброды', sub: 'с ветчиной и сыром', sr: '',
+    k: 1, t: 10, a: 10, m: 'all', tags: ['bread'], x: ['pork'],
+    ing: [['sunka', 150], ['kackavalj', 150], ['puter', 20], ['hleb']],
+    steps: [
+      'Между двумя ломтиками хлеба положить ветчину и сыр.',
+      'Обжарить на сливочном масле под крышкой по 2–3 минуты с каждой стороны, пока сыр не расплавится.',
+    ] },
+  { id: 'b_musli', meal: 'B', n: 'Мюсли с йогуртом', sub: 'с фруктами', sr: '',
+    k: 1, t: 5, a: 5, m: 'all', tags: ['dairy'], x: [],
+    ing: [['voce'], ['jogurt', 800], ['musli', 240]],
+    steps: ['Мюсли залить йогуртом. Сверху нарезать фрукты или положить ягоды.'] },
+  { id: 'b_tvorog', meal: 'B', n: 'Творог со сметаной', sub: 'с фруктами и мёдом', sr: '',
+    k: 1, t: 5, a: 5, m: 'all', tags: ['dairy'], x: [],
+    ing: [['voce'], ['sitansir', 500], ['kpavlaka', 200], ['med']],
+    steps: ['Творог размять со сметаной. Сверху нарезать фрукты или положить ягоды, полить мёдом.'] },
+  { id: 'b_rotkvice', meal: 'B', n: 'Творог с редисом', sub: 'с зелёным луком, сметаной и хлебом', sr: '',
+    k: 1, t: 5, a: 5, m: '3-6', tags: ['dairy'], x: [],
+    ing: [['mladiluk', 0.5], ['rotkvice', 1], ['sitansir', 500], ['kpavlaka', 200], ['hleb']],
+    steps: [
+      'Редис нарезать кружками, зелёный лук мелко.',
+      'Творог смешать со сметаной и солью, добавить редис и лук. Подавать с хлебом.',
+    ] },
+  { id: 'b_manka', meal: 'B', n: 'Манная каша', sub: 'на молоке, с джемом', sr: '',
+    k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'], x: [],
+    ing: [['mleko', 1000], ['puter', 20], ['griz', 160], ['dzem'], ['secer']],
+    steps: [
+      'Молоко довести до кипения. Всыпать крупу тонкой струйкой, постоянно помешивая, добавить щепотку соли и ложку сахара.',
+      'Варить 3–4 минуты до густоты, добавить масло. Подавать с джемом.',
+    ] },
+  { id: 'b_vsmyatku', meal: 'B', n: 'Яйца всмятку', sub: 'с белым сыром и хлебом', sr: '',
+    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'], x: [],
+    ing: [['jaja', 8], ['belisir', 200], ['puter', 20], ['hleb']],
+    steps: [
+      'Яйца опустить в кипящую воду и варить 5 минут, затем охладить под холодной водой.',
+      'Подавать с хлебом с маслом и белым сыром.',
+    ] },
+  { id: 'b_popara', meal: 'B', n: 'Попара', sub: 'размоченный хлеб с белым сыром и каймаком', sr: 'popara',
+    k: 1, t: 10, a: 10, m: 'all', tags: ['bread'], x: [],
+    ing: [['mleko', 400], ['belisir', 200], ['kajmak', 100], ['hleb']],
+    steps: [
+      'Вчерашний хлеб нарезать кубиками, примерно четыре толстых ломтя на двоих.',
+      'Молоко вскипятить пополам с водой и слегка посолить. Всыпать хлеб и помешивать 2–3 минуты, пока он не впитает жидкость.',
+      'Вмешать каймак, сверху раскрошить сыр.',
+    ] },
+
+  // ───── завтраки: выходные ─────
+  { id: 'b_syrniki', meal: 'B', slow: 1, n: 'Сырники', sub: 'со сметаной и джемом', sr: '',
+    k: 1, t: 25, a: 25, m: 'all', tags: ['dough'], x: [],
+    ing: [['jaja', 2], ['sitansir', 500], ['kpavlaka', 200], ['dzem'], ['brasno', 4], ['secer'], ['ulje']],
+    steps: [
+      'Творог отжать через сито: сербский sitan sir влажнее привычного.',
+      'Смешать с яйцами, мукой, ложкой сахара и щепоткой соли. Сформировать небольшие шайбы и обвалять в муке.',
+      'Жарить на среднем огне по 3–4 минуты с каждой стороны. Подавать со сметаной и джемом.',
+    ] },
+  { id: 'b_oladi', meal: 'B', slow: 1, n: 'Оладьи с яблоком', sub: 'на йогурте, со сметаной', sr: '',
+    k: 1, t: 25, a: 25, m: '9-4', tags: ['dough'], x: [],
+    ing: [['jabuka', 2], ['jaja', 2], ['jogurt', 400], ['kpavlaka', 200], ['prasak'], ['brasno'], ['secer'], ['ulje']],
+    steps: [
+      'Яйца взбить с йогуртом, двумя ложками сахара и щепоткой соли. Вмешать 250 г муки (около двух стаканов) и половину пакетика разрыхлителя.',
+      'Яблоки натереть на крупной тёрке и вмешать в тесто.',
+      'Жарить небольшие оладьи по 2–3 минуты с каждой стороны. Подавать со сметаной.',
+    ] },
+  { id: 'b_palacinke', meal: 'B', slow: 1, n: 'Блинчики', sub: 'тонкие, с джемом', sr: 'palačinke',
+    k: 1, t: 30, a: 30, m: 'all', tags: ['dough'], x: [],
+    ing: [['jaja', 3], ['mleko', 500], ['dzem'], ['brasno'], ['secer'], ['ulje']],
+    steps: [
+      'Яйца взбить с молоком, щепоткой соли и ложкой сахара. Вмешать 250 г муки (около двух стаканов) и две ложки масла. Тесто должно быть как жидкие сливки.',
+      'Жарить тонкие блинчики на хорошо разогретой сковороде, по минуте с каждой стороны.',
+      'Подавать с джемом.',
+    ] },
+  { id: 'b_ustipci', meal: 'B', slow: 1, n: 'Уштипцы', sub: 'пончики с белым сыром и айваром', sr: 'uštipci',
+    k: 1, t: 30, a: 30, m: 'all', tags: ['dough'], x: [],
+    ing: [['jaja', 1], ['jogurt', 300], ['belisir', 200], ['ajvar'], ['prasak'], ['brasno'], ['ulje']],
+    steps: [
+      'Йогурт смешать с яйцом, половиной чайной ложки соли и пакетиком разрыхлителя. Вмешать 400 г муки: тесто должно быть густым и липким.',
+      'В сотейнике разогреть масло слоем в два пальца. Ложкой, смоченной в масле, опускать в него порции теста.',
+      'Жарить до золотистого цвета, по 2 минуты с каждой стороны. Подавать с белым сыром и айваром.',
+    ] },
+  { id: 'b_saksuka', meal: 'B', slow: 1, n: 'Шакшука', sub: 'яйца в томатном соусе', sr: '',
+    k: 1, t: 20, a: 15, m: 'all', tags: ['eggs'], x: [],
+    ing: [['luk', 1], ['beliluk', 2], ['jaja', 8], ['belisir', 100], ['pelat', 1], ['aleva', 0.5], ['ulje'], ['hleb']],
+    steps: [
+      'Лук обжарить до мягкости, добавить чеснок и паприку, влить томаты и размять. Тушить 7–8 минут, посолить.',
+      'Сделать лунки, разбить в них яйца и накрыть крышкой на 4–5 минут.',
+      'Сверху раскрошить сыр, подавать с хлебом.',
+    ] },
+  { id: 'b_przenice', meal: 'B', slow: 1, n: 'Прженице', sub: 'гренки в яйце с белым сыром', sr: 'prženice',
+    k: 1, t: 15, a: 15, m: 'all', tags: ['bread'], x: [],
+    ing: [['jaja', 4], ['mleko', 200], ['belisir', 200], ['ulje'], ['hleb']],
+    steps: [
+      'Яйца взбить с молоком и щепоткой соли.',
+      'Ломтики хлеба обмакнуть в смесь и обжарить по 2 минуты с каждой стороны до золотистого цвета.',
+      'Подавать с белым сыром.',
+    ] },
+  { id: 'b_sutlijas', meal: 'B', slow: 1, n: 'Рисовая каша', sub: 'молочная, с корицей', sr: 'sutlijaš',
+    k: 1, t: 35, a: 10, m: 'all', tags: ['porridge'], x: [],
+    ing: [['mleko', 1000], ['pirinac', 200], ['secer'], ['cimet']],
+    steps: [
+      'Рис промыть, залить двумя стаканами воды и варить 10 минут, пока вода не впитается.',
+      'Влить молоко, добавить две ложки сахара и щепотку соли. Варить на слабом огне 20 минут, помешивая.',
+      'Посыпать корицей.',
+    ] },
+];
+
+// Фрукт месяца для завтраков: продукт 'voce' в рецепте заменяется на него. [продукт, количество на 4 порции]
+const SEASON_FRUIT = {
+  1: ['jabuka', 2], 2: ['jabuka', 2], 3: ['jabuka', 2], 4: ['jabuka', 2],
+  5: ['jagode', 300], 6: ['maline', 250], 7: ['breskva', 3], 8: ['breskva', 3],
+  9: ['sljive', 300], 10: ['kruska', 2], 11: ['jabuka', 2], 12: ['jabuka', 2],
+};
+
+// ───────── Логика без DOM: сезон, генератор недели, список покупок ─────────
+const Core = (() => {
+  'use strict';
+
+  const SECTIONS = [
+    ['veg', 'Овощи и фрукты'], ['meat', 'Мясо и птица'], ['fish', 'Рыба'],
+    ['dairy', 'Молочное и яйца'], ['groc', 'Бакалея'], ['froz', 'Заморозка'], ['bread', 'Хлеб'],
+  ];
+  // [день недели меню, приём пищи, на сколько дней]. Обед и ужин готовим по очереди:
+  // каждый день одна большая готовка, блюдо на два дня стоит в том же приёме пищи назавтра.
+  const PLAN = [[0, 'L', 2], [0, 'D', 1], [1, 'D', 2], [2, 'L', 2], [3, 'D', 2], [4, 'L', 2], [5, 'D', 2], [6, 'L', 1]];
+  const MEAL_ORDER = { B: 0, L: 1, D: 2 };
+
+  function months(spec) {
+    if (!spec || spec === 'all') return [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    const [a, b] = spec.split('-').map(Number);
+    const out = [];
+    for (let m = a; ; m = (m % 12) + 1) { out.push(m); if (m === b) break; }
+    return out;
+  }
+
+  const ING = Object.create(null);
+  for (const id of Object.keys(RAW_ING)) {
+    const [n, sr, sec, u, o] = RAW_ING[id];
+    ING[id] = { id, n, sr, sec, u, m: o && o.m ? months(o.m) : null, per: !!(o && o.per) };
+  }
+  const ING_ORDER = Object.keys(RAW_ING);
+
+  const DISHES = RAW_DISH.map(d => Object.assign({}, d, {
+    months: months(d.m), seasonal: d.m !== 'all', B: d.meal === 'B',
+    soup: d.tags.includes('soup'), vt: d.tags.filter(t => t !== 'soup'),
+    // prod: в блюде есть продукт с сезоном, а не только «зимнее/летнее по погоде»
+    prod: d.ing.some(([id]) => id === 'voce' || (ING[id] && ING[id].m)),
+  }));
+  const BY = Object.create(null);
+  for (const d of DISHES) BY[d.id] = d;
+
+  // ── даты (всё в местном времени) ──
+  const pad = n => (n < 10 ? '0' : '') + n;
+  const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  const dow = d => (d.getDay() + 6) % 7; // пн = 0
+  const weekStart = (d, ws) => addDays(d, -((dow(d) - ws + 7) % 7));
+  const diffDays = (a, b) => Math.round((new Date(b.getFullYear(), b.getMonth(), b.getDate()) - new Date(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5);
+  const monthOf = start => addDays(start, 3).getMonth() + 1;
+
+  // ── детерминированный случай: одна и та же неделя на всех устройствах ──
+  function hash(str) {
+    let h = 2166136261 >>> 0;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+  function rng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function weighted(arr, wf, rand) {
+    const ws = arr.map(wf);
+    let r = rand() * ws.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < arr.length; i++) { r -= ws[i]; if (r <= 0) return arr[i]; }
+    return arr[arr.length - 1];
+  }
+  function shuffled(arr, rand) {
+    const c = arr.slice();
+    for (let j = c.length - 1; j > 0; j--) { const r = Math.floor(rand() * (j + 1)); [c[j], c[r]] = [c[r], c[j]]; }
+    return c;
+  }
+
+  function allowed(d, month, no) {
+    if (!d.months.includes(month)) return false;
+    if (no.meat && d.x.length) return false;
+    if (no.pork && d.x.includes('pork') && !d.beefok) return false;
+    if (no.fish && d.x.includes('fish')) return false;
+    return true;
+  }
+  const isWeekend = (ws, d) => ((ws + d) % 7) >= 5;
+  // блюдо подходит приёму пищи: супы только на обед, завтраки отдельно
+  const fits = (x, m, k) => !x.B && x.k === k && (m === 'L' || !x.soup);
+  // продукты блюда на конкретный месяц: 'voce' становится фруктом месяца,
+  // без свинины смешанный фарш меняем на говяжий
+  function ingOf(dish, no, month) {
+    const beef = !!(no && no.pork && dish.beefok);
+    return dish.ing.map(([id, q]) => {
+      if (id === 'voce') return SEASON_FRUIT[month] || SEASON_FRUIT[1];
+      return beef && id === 'mleveno' ? ['junmleveno', q] : [id, q];
+    });
+  }
+
+  // o: {key, ws, month, no, recent:Set, rr} → слоты [{d, m, k, id}]
+  function generate(o) {
+    const rand = rng(hash(o.key + '|' + (o.rr || 0)));
+    const slots = [], usedIds = new Set(), prim = new Set(), all = new Set(), line = { L: new Set(), D: new Set() };
+    const vegMax = o.no.meat ? 99 : 3; // у мясоедов не больше трёх постных блюд из восьми
+    let veg = 0;
+    for (const [d, m, k] of PLAN) {
+      const weekend = isWeekend(o.ws, d);
+      let base = DISHES.filter(x => fits(x, m, k) && allowed(x, o.month, o.no) && !usedIds.has(x.id) && (weekend || !x.long));
+      if (veg >= vegMax) { const withMeat = base.filter(x => x.x.length); if (withMeat.length) base = withMeat; }
+      const clashWeek = x => x.vt.some(t => all.has(t));
+      const clashLine = x => prim.has(x.vt[0]) || x.vt.some(t => line[m].has(t));
+      const levels = [
+        x => !o.recent.has(x.id) && !clashWeek(x),
+        x => !o.recent.has(x.id) && !clashLine(x),
+        x => !clashWeek(x),
+        x => !clashLine(x),
+        x => !prim.has(x.vt[0]),
+        () => true,
+      ];
+      let c = [];
+      for (const f of levels) { c = base.filter(f); if (c.length) break; }
+      // запас кончился (узкие ограничения): берём любое недолгое блюдо, быстрое тоже можно сделать на два дня
+      if (!c.length) c = DISHES.filter(x => !x.B && allowed(x, o.month, o.no) && !usedIds.has(x.id) && (m === 'L' || !x.soup) && (weekend || !x.long));
+      if (!c.length) continue;
+      const pick = weighted(c, x => {
+        let w = 1;
+        if (x.prod) w *= 2.5; else if (x.seasonal) w *= 1.5;
+        if (weekend && x.long) w *= 3;
+        if (m === 'L' && k === 2 && x.soup) w *= 3;
+        if (k === 1 && x.x.includes('fish')) w *= 2.5;
+        return w;
+      }, rand);
+      slots.push({ d, m, k, id: pick.id });
+      usedIds.add(pick.id);
+      prim.add(pick.vt[0]);
+      pick.vt.forEach(t => { all.add(t); line[m].add(t); });
+      if (!pick.x.length) veg++;
+    }
+    // завтраки: три будних по кругу и два для выходных
+    const bAll = DISHES.filter(x => x.B && allowed(x, o.month, o.no));
+    const pickB = (pool, n) => {
+      const out = [], tags = new Set();
+      for (let i = 0; i < n; i++) {
+        const rest = pool.filter(x => !out.includes(x));
+        let c = rest.filter(x => !tags.has(x.vt[0]) && !o.recent.has(x.id));
+        if (!c.length) c = rest.filter(x => !tags.has(x.vt[0]));
+        if (!c.length) c = rest;
+        if (!c.length) break;
+        const p = c[Math.floor(rand() * c.length)];
+        out.push(p); tags.add(p.vt[0]);
+      }
+      return out;
+    };
+    const quick = pickB(bAll.filter(x => !x.slow), 3), slow = pickB(bAll.filter(x => x.slow), 2);
+    let qi = 0, si = 0;
+    for (let d = 0; d < 7; d++) {
+      const useSlow = isWeekend(o.ws, d) && slow.length > 0;
+      const pool = useSlow ? slow : quick.length ? quick : slow;
+      if (!pool.length) continue;
+      const idx = pool === slow ? si++ : qi++;
+      slots.push({ d, m: 'B', k: 1, id: pool[idx % pool.length].id });
+    }
+    return slots.sort((a, b) => a.d - b.d || MEAL_ORDER[a.m] - MEAL_ORDER[b.m]);
+  }
+
+  // что едим в день di: {B, L, D} → {type: 'cook' | 'rest', s: слот, i: индекс слота}
+  function dayMeals(slots, di) {
+    const out = {};
+    slots.forEach((s, i) => {
+      if (s.d === di) out[s.m] = { type: 'cook', s, i };
+      else if (s.k === 2 && s.d + 1 === di && !out[s.m]) out[s.m] = { type: 'rest', s, i };
+    });
+    return out;
+  }
+
+  // следующее блюдо для слота i: по кругу, с теми же ограничениями
+  function swapNext(slots, i, o) {
+    const cur = slots[i], curDish = BY[cur.id];
+    if (cur.m === 'B') {
+      const inWeek = new Set(slots.filter(s => s.m === 'B' && s.id !== cur.id).map(s => s.id));
+      const slow = !!(curDish && curDish.slow);
+      const c = shuffled(DISHES.filter(x => x.B && !!x.slow === slow && allowed(x, o.month, o.no) && !inWeek.has(x.id)), rng(hash(o.key + '|swapB|' + slow)));
+      if (c.length < 2) return cur.id;
+      return c[(c.findIndex(x => x.id === cur.id) + 1) % c.length].id;
+    }
+    const others = slots.filter((s, j) => j !== i && s.m !== 'B');
+    const oIds = new Set(others.map(s => s.id)), oTags = new Set(), lTags = new Set();
+    others.forEach(s => { const d = BY[s.id]; if (d) d.vt.forEach(t => { oTags.add(t); if (s.m === cur.m) lTags.add(t); }); });
+    const weekend = isWeekend(o.ws, cur.d);
+    let base = DISHES.filter(x => fits(x, cur.m, cur.k) && allowed(x, o.month, o.no) && !oIds.has(x.id) && (weekend || !x.long));
+    if (base.length < 2) base = DISHES.filter(x => !x.B && allowed(x, o.month, o.no) && !oIds.has(x.id) && (cur.m === 'L' || !x.soup) && (weekend || !x.long));
+    let c = base.filter(x => x.id === cur.id || (!x.vt.some(t => oTags.has(t)) && !o.recent.has(x.id)));
+    if (c.length < 3) c = base.filter(x => x.id === cur.id || !x.vt.some(t => lTags.has(t)));
+    if (c.length < 2) c = base;
+    if (c.length < 2) return cur.id;
+    c = shuffled(c, rng(hash(o.key + '|swap|' + i)));
+    return c[(c.findIndex(x => x.id === cur.id) + 1) % c.length].id;
+  }
+
+  function shopping(slots, people, no, month) {
+    const map = new Map(), pantry = new Set();
+    for (const s of slots) {
+      const dish = BY[s.id];
+      if (!dish) continue;
+      const f = people * s.k / 4;
+      for (const [id, q] of ingOf(dish, no, month)) {
+        const g = ING[id];
+        if (g.sec === 'pantry') { pantry.add(id); continue; }
+        const late = s.d >= 4 && g.per;
+        const key = late ? id + '@late' : id;
+        let e = map.get(key);
+        if (!e) { e = { key, id, q: 0, late: -1 }; map.set(key, e); }
+        e.q += (q || 0) * f;
+        if (late) e.late = e.late < 0 ? s.d : Math.min(e.late, s.d);
+      }
+    }
+    const all = [...map.values()].sort((a, b) => ING_ORDER.indexOf(a.id) - ING_ORDER.indexOf(b.id));
+    return {
+      groups: SECTIONS.map(([sec, title]) => ({ sec, title, items: all.filter(e => e.late < 0 && ING[e.id].sec === sec) })).filter(g => g.items.length),
+      late: all.filter(e => e.late >= 0),
+      pantry: ING_ORDER.filter(id => pantry.has(id)),
+      count: all.length,
+    };
+  }
+
+  // ── количества ──
+  function plural(n, one, few, many) {
+    const a = Math.abs(n) % 100, b = a % 10;
+    if (a > 10 && a < 20) return many;
+    if (b === 1) return one;
+    if (b >= 2 && b <= 4) return few;
+    return many;
+  }
+  const halves = q => Math.max(0.5, Math.round(q * 2) / 2);
+  function numStr(v) { const w = Math.floor(v); return (w ? String(w) : '') + (v - w ? '½' : ''); }
+  const word = (v, f) => (v % 1 ? f[1] : plural(v, f[0], f[1], f[2]));
+  const dec = v => String(Math.round(v * 10) / 10).replace('.', ',');
+  const W = {
+    clove: ['зубчик', 'зубчика', 'зубчиков'], head: ['головка', 'головки', 'головок'],
+    bunch: ['пучок', 'пучка', 'пучков'], can: ['банка', 'банки', 'банок'],
+  };
+  function mass(v, small, big) { return v >= 1000 ? dec(v / 1000) + ' ' + big : v + ' ' + small; }
+
+  // сколько положить в блюдо
+  function fmtCook(id, q) {
+    const u = ING[id].u;
+    if (!q) return '';
+    if (u === 'g' || u === 'ml') {
+      const v = q < 50 ? Math.max(5, Math.round(q / 5) * 5) : q < 250 ? Math.round(q / 10) * 10 : Math.round(q / 50) * 50;
+      return u === 'g' ? mass(v, 'г', 'кг') : mass(v, 'мл', 'л');
+    }
+    if (u === 'pc') return numStr(halves(q)) + ' шт';
+    if (u === 'clove') {
+      if (q >= 7) { const h = Math.max(1, Math.round(q / 8)); return h + ' ' + word(h, W.head); }
+      const v = Math.max(1, Math.round(q)); return v + ' ' + word(v, W.clove);
+    }
+    if (u === 'bunch') { const v = halves(q); return numStr(v) + ' ' + word(v, W.bunch); }
+    if (u === 'can') { const v = halves(q); return numStr(v) + ' ' + word(v, W.can); }
+    if (u === 'tbsp') { const v = halves(q); return numStr(v) + ' ст. л.'; }
+    return '';
+  }
+  // сколько купить (с округлением вверх)
+  function fmtShop(id, q) {
+    const u = ING[id].u;
+    if (!q) return '';
+    const up = (x, step) => Math.ceil(x / step - 1e-9) * step;
+    if (u === 'g') return q >= 1000 ? dec(up(q, 100) / 1000) + ' кг' : up(q, 50) + ' г';
+    if (u === 'ml') return q >= 1000 ? dec(up(q, 100) / 1000) + ' л' : up(q, 50) + ' мл';
+    if (u === 'pc') return up(q, 1) + ' шт';
+    if (u === 'clove') { const h = up(q / 8, 1); return h + ' ' + word(h, W.head); }
+    if (u === 'bunch') { const v = up(q, 1); return v + ' ' + word(v, W.bunch); }
+    if (u === 'can') { const v = up(q, 1); return v + ' ' + word(v, W.can); }
+    return '';
+  }
+
+  const NONE = { pork: false, fish: false, meat: false };
+  // сезонные продукты, под которые в этом месяце есть блюда (с учётом ограничений)
+  function inSeason(month, no) {
+    const usedNow = new Set();
+    for (const d of DISHES) if (allowed(d, month, no || NONE)) for (const [id] of ingOf(d, no, month)) usedNow.add(id);
+    const out = [];
+    for (const id of ING_ORDER) {
+      const g = ING[id];
+      if (!g.m || !g.m.includes(month) || !usedNow.has(id)) continue;
+      const name = g.n.split(',')[0].toLowerCase();
+      if (!out.includes(name)) out.push(name);
+    }
+    return out;
+  }
+  // блюда недели, в которых есть сезонный продукт
+  function seasonalIn(slots, month, no) {
+    const out = [];
+    for (const s of slots) {
+      const d = BY[s.id];
+      if (d && !out.includes(d.id) && ingOf(d, no, month).some(([id]) => ING[id] && ING[id].m)) out.push(d.id);
+    }
+    return out;
+  }
+
+  return {
+    SECTIONS, PLAN, ING, DISHES, BY, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
+    generate, dayMeals, swapNext, shopping, ingOf, fmtCook, fmtShop, plural, inSeason, seasonalIn, allowed, isWeekend,
+  };
+})();
+
+// ───────── Интерфейс: состояние, хранение, три экрана ─────────
+(() => {
+  'use strict';
+  const C = Core, BY = C.BY, ING = C.ING;
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+
+  const DOW = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'];
+  const DOW_S = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'];
+  const DOW_TO = ['понедельнику', 'вторнику', 'среде', 'четвергу', 'пятнице', 'субботе', 'воскресенью'];
+  const MON = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const MON_S = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+  const MEALS = ['B', 'L', 'D'];
+  const MEAL = { B: 'Завтрак', L: 'Обед', D: 'Ужин' };
+  const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
+  const LS = 'rucak.v1';
+  const BASE = 3; // версия базы блюд
+
+  const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
+  let state = null, fresh = false, lsOK = false;
+  let tab = 'today', sel = { week: 0, list: 0 }, lastDay = '';
+  let sheetKind = null, lastFocus = null, bound = false, rerollArmed = 0;
+  const now = () => new Date();
+
+  // ── состояние ──
+  function defaults() {
+    return { v: 2, t: 0, people: 2, ws: 0, no: { pork: false, fish: false, meat: false }, weeks: {} };
+  }
+  // всё, что пришло из хранилища, проверяем: наружу попадают только известные блюда и числа
+  function sanitize(r) {
+    if (!r || typeof r !== 'object') return null;
+    const s = defaults();
+    if (Number.isFinite(r.t) && r.t > 0) s.t = r.t;
+    if (Number.isInteger(r.people) && r.people >= 1 && r.people <= 6) s.people = r.people;
+    if (Number.isInteger(r.ws) && r.ws >= 0 && r.ws <= 6) s.ws = r.ws;
+    if (r.no && typeof r.no === 'object') for (const k of ['pork', 'fish', 'meat']) s.no[k] = r.no[k] === true;
+    if (r.weeks && typeof r.weeks === 'object') {
+      for (const key of Object.keys(r.weeks).slice(0, 12)) {
+        const w = r.weeks[key];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !w || !Array.isArray(w.slots)) continue;
+        const slots = [];
+        let ok = w.slots.length >= 8 && w.slots.length <= 16;
+        for (const x of w.slots.slice(0, 16)) {
+          if (x && typeof x.id === 'string' && BY[x.id] && Number.isInteger(x.d) && x.d >= 0 && x.d <= 6 && (x.k === 1 || x.k === 2) && MEALS.includes(x.m) && (x.m === 'B') === BY[x.id].B) slots.push({ d: x.d, m: x.m, k: x.k, id: x.id });
+          else ok = false;
+        }
+        if (!ok) continue; // неделя старого формата или с неизвестным блюдом: соберём заново
+        const ticks = {};
+        if (w.ticks && typeof w.ticks === 'object') {
+          for (const tk of Object.keys(w.ticks).slice(0, 300)) if (/^[a-z_]+(@late)?$/.test(tk) && w.ticks[tk] === true) ticks[tk] = true;
+        }
+        s.weeks[key] = { slots, rr: Number.isInteger(w.rr) && w.rr >= 0 && w.rr < 1000 ? w.rr : 0, b: Number.isInteger(w.b) && w.b >= 0 && w.b < 1000 ? w.b : 0, ticks };
+      }
+    }
+    return s;
+  }
+  function probeLS() { try { localStorage.setItem(LS + '.p', '1'); localStorage.removeItem(LS + '.p'); return true; } catch (e) { return false; } }
+  function loadLocal() { try { const raw = localStorage.getItem(LS); return raw ? sanitize(JSON.parse(raw)) : null; } catch (e) { return null; } }
+  function saveLocal() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) { /* без хранилища тоже работаем */ } }
+  // t меняют только действия человека: так свежие отметки с другого устройства не затираются автогенерацией
+  function touch() { state.t = Date.now(); fresh = false; saveLocal(); schedulePush(); }
+
+  // ── хранение в аккаунте (если страница открыта в Claude) ──
+  let remoteRef = null, pushTimer = 0, pushing = false, pushAgain = false, lastPushed = '', lastPull = 0;
+  async function connectRemote() {
+    try {
+      const cl = window.claude;
+      if (!cl || typeof cl.use !== 'function') return null;
+      const [db, user] = await Promise.all([cl.use('db'), cl.use('user')]);
+      if (!db || !user) return null;
+      const uid = await user.id();
+      if (!uid) return null;
+      remoteRef = db.doc('data/users/' + uid + '/state');
+      return remoteRef;
+    } catch (e) { return null; }
+  }
+  // состояние | null (документа ещё нет) | undefined (не удалось прочитать)
+  async function pull(ref) {
+    try {
+      lastPull = Date.now();
+      const snap = await ref.get();
+      if (!snap || !snap.exists) return null;
+      return sanitize(JSON.parse(JSON.stringify(snap.data()))) || null;
+    } catch (e) { return undefined; }
+  }
+  function schedulePush() { if (!remoteRef) return; clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 1200); }
+  async function pushNow() {
+    if (!remoteRef) return;
+    if (pushing) { pushAgain = true; return; }
+    const body = JSON.stringify(state);
+    if (body === lastPushed) return;
+    pushing = true;
+    try { await remoteRef.set(JSON.parse(body)); lastPushed = body; }
+    catch (e) {
+      if (e && e.code === 'unavailable') pushAgain = true;
+      else remoteRef = null; // отозвано или запрещено: дальше живём на локальном хранилище
+    }
+    pushing = false;
+    if (pushAgain) { pushAgain = false; clearTimeout(pushTimer); pushTimer = setTimeout(pushNow, 2500); }
+  }
+  function applyRemote(r) {
+    if (r === undefined || !state) return;
+    if (r === null) { schedulePush(); return; }
+    if (fresh || r.t > state.t) {
+      const before = JSON.stringify(state);
+      state = r; fresh = false; refreshFuture(); saveLocal();
+      if (JSON.stringify(state) !== before) { render(); if (sheetKind === 'settings') refreshSettings(); else if (sheetKind) closeSheet(); }
+    } else if (state.t > r.t) schedulePush();
+  }
+
+  // ── недели ──
+  function recentIds(key) {
+    const s = new Set();
+    for (const k of Object.keys(state.weeks)) if (k !== key) for (const x of state.weeks[k].slots) s.add(x.id);
+    return s;
+  }
+  const genOpts = (key, start, rr) => ({ key, ws: state.ws, month: C.monthOf(start), no: state.no, recent: recentIds(key), rr: rr || 0 });
+  function prune() {
+    const min = C.ymd(C.addDays(C.weekStart(now(), state.ws), -14));
+    for (const k of Object.keys(state.weeks)) if (k < min) delete state.weeks[k];
+  }
+  function ensureWeek(key, start) {
+    let w = state.weeks[key];
+    if (!w) {
+      w = { slots: C.generate(genOpts(key, start, 0)), rr: 0, b: BASE, ticks: {} };
+      state.weeks[key] = w; prune(); saveLocal();
+    }
+    return w;
+  }
+  // будущие недели, собранные на старой базе и ещё не тронутые покупками, собираем заново;
+  // текущую не трогаем: под неё уже могли закупиться
+  function refreshFuture() {
+    const cur = C.ymd(C.weekStart(now(), state.ws));
+    for (const k of Object.keys(state.weeks)) {
+      const w = state.weeks[k];
+      if (k > cur && (w.b || 0) < BASE && !Object.keys(w.ticks).length) delete state.weeks[k];
+    }
+  }
+  function weekCtx(off) {
+    const start = C.addDays(C.weekStart(now(), state.ws), 7 * off);
+    const key = C.ymd(start);
+    return { start, key, month: C.monthOf(start), week: ensureWeek(key, start) };
+  }
+  // день относительно сегодня: что едим и из какой недели
+  function dayCtx(n) {
+    const date = C.addDays(now(), n);
+    const start = C.weekStart(date, state.ws);
+    const week = ensureWeek(C.ymd(start), start);
+    const di = C.diffDays(start, date);
+    const off = Math.round(C.diffDays(C.weekStart(now(), state.ws), start) / 7);
+    return { date, di, off, month: C.monthOf(start), meals: C.dayMeals(week.slots, di) };
+  }
+  // что сегодня готовим из обеда и ужина: сначала блюдо на два дня
+  function cooksOf(meals) {
+    return ['L', 'D'].filter(m => meals[m] && meals[m].type === 'cook').map(m => Object.assign({ m, dish: BY[meals[m].s.id] }, meals[m])).sort((a, b) => b.s.k - a.s.k);
+  }
+  const todayIndex = () => C.diffDays(C.weekStart(now(), state.ws), now());
+
+  // ── кусочки разметки ──
+  function fmtTime(t) { if (t < 60) return t + ' мин'; const h = Math.floor(t / 60), m = t % 60; return h + ' ч' + (m ? ' ' + m + ' мин' : ''); }
+  const eaters = p => p + ' ' + C.plural(p, 'едока', 'едоков', 'едоков');
+  const lower = s => s[0].toLowerCase() + s.slice(1);
+  function range(start) {
+    const end = C.addDays(start, 6);
+    return start.getDate() + (start.getMonth() === end.getMonth() ? '' : ' ' + MON_S[start.getMonth()]) + '–' + end.getDate() + ' ' + MON_S[end.getMonth()];
+  }
+  const subHTML = dish => `<p class="dish-sub">${esc(dish.sub)}${dish.sr ? ` <span class="sr" lang="sr-Latn">${esc(dish.sr)}</span>` : ''}</p>`;
+  function factsHTML(dish, k) {
+    return `<ul class="facts"><li><b>${fmtTime(dish.t)}</b>всего</li><li><b>${fmtTime(dish.a)}</b>у плиты</li>` +
+      `<li><b>${k === 2 ? '2 дня' : '1 раз'}</b>на ${eaters(state.people)}</li></ul>`;
+  }
+  const SZN = ' <em class="szn">сезон</em>';
+  function recipeHTML(dish, k, month) {
+    const f = state.people * k / 4, rows = [], pantry = [];
+    for (const [id, q] of C.ingOf(dish, state.no, month)) {
+      const g = ING[id], qty = C.fmtCook(id, (q || 0) * f);
+      if (g.sec === 'pantry') { pantry.push(g.n + (qty ? ' ' + qty : '')); continue; }
+      rows.push(`<li><span class="nm">${esc(g.n)}${g.m ? SZN : ''}</span>${qty ? `<i class="lead"></i><b class="q">${esc(qty)}</b>` : ''}</li>`);
+    }
+    pantry.push('соль');
+    return `<section class="block"><h3>Продукты</h3><ul class="ing">${rows.join('')}</ul><p class="pantry">Из запасов: ${esc(pantry.join(', '))}.</p></section>` +
+      `<section class="block"><h3>Как готовить</h3><ol class="steps">${dish.steps.map(s => `<li><span>${esc(s)}</span></li>`).join('')}</ol></section>`;
+  }
+  const noteHTML = (cls, head, body) => `<section class="note ${cls}"><h3>${esc(head)}</h3>${body}</section>`;
+  function statusText(m, e) {
+    const dish = BY[e.s.id];
+    if (m === 'B') return fmtTime(dish.t);
+    if (e.type === 'rest') return 'вчерашнее, только разогреть';
+    return (e.s.k === 2 ? 'готовим на два дня, ' : 'готовим, ') + fmtTime(dish.t);
+  }
+  const markOf = (m, e) => (m === 'B' ? 'bf' : e.type === 'cook' ? 'cook' : 'rest');
+  function segHTML(which) {
+    const cur = sel[which];
+    const btn = (v, label) => `<button type="button" id="seg-${which}-${v}" data-act="seg" data-which="${which}" data-v="${v}" aria-pressed="${cur === v}">${label}<small>${range(C.addDays(C.weekStart(now(), state.ws), 7 * v))}</small></button>`;
+    return `<div class="seg">${btn(0, 'Эта неделя')}${btn(1, 'Следующая')}</div>`;
+  }
+
+  // ── экран «Сегодня» ──
+  function viewToday() {
+    const t = dayCtx(0), tm = dayCtx(1);
+    let h = '<ol class="menu">';
+    for (const m of MEALS) {
+      const e = t.meals[m];
+      if (!e) { h += `<li class="mbig is-none"><span class="mb-top"><span class="mb-meal">${MEAL[m]}</span><span class="mb-st">не запланировано</span></span></li>`; continue; }
+      const dish = BY[e.s.id];
+      h += `<li><button class="mbig is-${markOf(m, e)}" type="button" data-act="open" data-w="${t.off}" data-i="${e.i}">` +
+        `<span class="mb-top"><span class="mb-meal">${MEAL[m]}</span><span class="mb-st">${statusText(m, e)}</span></span>` +
+        `<span class="mb-name${dish.n.length > 16 ? ' long' : ''}">${esc(dish.n)}</span></button></li>`;
+    }
+    h += '</ol>';
+    // с вечера: всё, что завтрашние блюда просят сделать заранее
+    for (const c of cooksOf(tm.meals)) {
+      if (c.dish.prep) h += noteHTML('hot', 'Сделать сегодня вечером', `<p>${esc(c.dish.prep)} Завтра на ${MEAL_L[c.m]}: ${esc(lower(c.dish.n))}.</p>`);
+    }
+    const cooks = cooksOf(t.meals);
+    if (cooks.length) {
+      const c = cooks[0];
+      h += `<section class="cooknow"><h2>Готовим сегодня на ${MEAL_L[c.m]}: ${esc(lower(c.dish.n))}</h2>${subHTML(c.dish)}${factsHTML(c.dish, c.s.k)}${recipeHTML(c.dish, c.s.k, t.month)}`;
+      if (c.s.k === 2 && c.dish.keep) h += noteHTML('rest', `Завтра на ${MEAL_L[c.m]} то же блюдо`, `<p>${esc(c.dish.keep)}</p>`);
+      h += '</section>';
+      for (const x of cooks.slice(1)) {
+        h += noteHTML('', `Ещё сегодня готовим ${MEAL_L[x.m]}`, `<p>${esc(x.dish.n)}, ${fmtTime(x.dish.t)}. <button class="link" type="button" data-act="open" data-w="${t.off}" data-i="${x.i}">Посмотреть рецепт</button></p>`);
+      }
+    }
+    const next = cooksOf(tm.meals);
+    if (next.length) h += noteHTML('', 'Завтра готовим', `<p>${next.map(x => `${MEAL[x.m]}: ${esc(lower(x.dish.n))}, ${fmtTime(x.dish.t)}.`).join(' ')}</p>`);
+    if (t.di >= 5) {
+      h += noteHTML('', 'Скоро новая неделя', `<p>Меню и список покупок на ${range(C.addDays(C.weekStart(now(), state.ws), 7))} уже готовы.</p><button class="btn" type="button" data-act="nextlist">Открыть список покупок</button>`);
+    }
+    return h;
+  }
+
+  // ── экран «Неделя» ──
+  function viewWeek() {
+    const { start, month, week } = weekCtx(sel.week);
+    const today = C.ymd(now());
+    const strip = C.inSeason(month, state.no), inMenu = C.seasonalIn(week.slots, month, state.no).map(id => lower(BY[id].n));
+    let h = segHTML('week') + '<p class="lead-text">' +
+      (strip.length ? `В сезоне: ${esc(strip.join(', '))}. ` : '') +
+      (inMenu.length ? `На этой неделе из них готовим: ${esc(inMenu.join(', '))}.` : 'На этой неделе блюд из сезонных продуктов нет.') + '</p><ol class="week">';
+    for (let d = 0; d < 7; d++) {
+      const date = C.addDays(start, d), meals = C.dayMeals(week.slots, d);
+      h += `<li class="dayrow"><span class="day${C.ymd(date) === today ? ' today' : ''}"><span class="wd">${DOW_S[C.dow(date)]}</span><span class="dn">${date.getDate()}</span></span><div class="meals">`;
+      for (const m of MEALS) {
+        const e = meals[m];
+        if (!e) { h += `<span class="mrow"><span class="mk"></span><span class="ml">${MEAL[m]}</span><span class="mn none">не запланировано</span></span>`; continue; }
+        const dish = BY[e.s.id];
+        h += `<button class="mrow" type="button" id="row-${d}-${m}" data-act="open" data-w="${sel.week}" data-i="${e.i}"><span class="mk ${markOf(m, e)}"></span>` +
+          `<span class="ml">${MEAL[m]}</span><span class="mn">${esc(dish.n)}</span>${m !== 'B' && e.type === 'cook' && e.s.k === 2 ? '<span class="mx">на 2 дня</span>' : ''}</button>`;
+      }
+      h += '</div></li>';
+    }
+    h += `</ol><p class="legend">Красная точка: готовим. Зелёное кольцо: доедаем вчерашнее. Блюдо открывается по нажатию, там же его можно заменить.</p>` +
+      `<button class="btn ghost" type="button" id="reroll" data-act="reroll" data-w="${sel.week}">Пересобрать всю неделю</button>`;
+    return h;
+  }
+
+  // ── экран «Покупки» ──
+  function viewList() {
+    const { start, key, month, week } = weekCtx(sel.list);
+    const sh = C.shopping(week.slots, state.people, state.no, month);
+    const row = e => {
+      const g = ING[e.id], id = 'tick-' + e.key.replace('@', '-');
+      const when = e.late >= 0 ? `<span class="when">к ${DOW_TO[C.dow(C.addDays(start, e.late))]}</span>` : '';
+      return `<label class="row" for="${id}"><input type="checkbox" id="${id}" data-tick="${e.key}" data-wk="${key}"${week.ticks[e.key] ? ' checked' : ''}>` +
+        `<span class="nm">${esc(g.n)}${g.m ? SZN : ''}<span class="sr" lang="sr-Latn">${esc(g.sr)}</span></span><span class="q">${esc(C.fmtShop(e.id, e.q))}${when}</span></label>`;
+    };
+    let h = segHTML('list');
+    h += `<p class="lead-text">На ${eaters(state.people)}, вся неделя: завтраки, обеды и ужины.</p>`;
+    h += `<div class="progress"><span id="progText"></span><span class="bar"><i id="progBar"></i></span></div>`;
+    for (const g of sh.groups) h += `<section class="shop-sec"><h2>${esc(g.title)}</h2>${g.items.map(row).join('')}</section>`;
+    if (sh.late.length) h += `<section class="shop-sec late"><h2>Купить позже, свежим</h2><p class="hint">Это для конца недели. С первого дня не долежит.</p>${sh.late.map(row).join('')}</section>`;
+    h += `<p class="pantry">Проверьте дома: ${esc(sh.pantry.map(id => ING[id].n).concat('соль').join(', '))}.</p>`;
+    h += `<div class="actions"><button class="btn" type="button" id="copyList" data-act="copy">Скопировать некупленное</button></div>`;
+    return h;
+  }
+  function updateProgress() {
+    const all = view.querySelectorAll('input[data-tick]'), done = view.querySelectorAll('input[data-tick]:checked').length;
+    const t = $('#progText'), b = $('#progBar');
+    if (t) t.textContent = done === all.length && all.length ? 'Всё куплено' : `Куплено ${done} из ${all.length}`;
+    if (b) b.style.width = (all.length ? Math.round(100 * done / all.length) : 0) + '%';
+  }
+  function listText() {
+    const { start, month, week } = weekCtx(sel.list);
+    const sh = C.shopping(week.slots, state.people, state.no, month), L = ['Покупки на ' + range(start), ''];
+    const line = e => { const q = C.fmtShop(e.id, e.q); return '– ' + ING[e.id].n + ' (' + ING[e.id].sr + ')' + (q ? ': ' + q : ''); };
+    for (const g of sh.groups) {
+      const items = g.items.filter(e => !week.ticks[e.key]);
+      if (items.length) { L.push(g.title); items.forEach(e => L.push(line(e))); L.push(''); }
+    }
+    const late = sh.late.filter(e => !week.ticks[e.key]);
+    if (late.length) { L.push('Купить позже, свежим'); late.forEach(e => L.push(line(e) + ', к ' + DOW_TO[C.dow(C.addDays(start, e.late))])); L.push(''); }
+    return L.join('\n').trim();
+  }
+  function copyList(btn) {
+    const text = listText();
+    const manual = () => {
+      openSheet(`<h2 class="sheet-title">Список покупок</h2><p class="hint">Скопировать автоматически не получилось. Выделите текст и скопируйте вручную.</p><textarea class="copybox" id="copyBox" readonly></textarea>`, 'Список покупок', 'copy');
+      const box = $('#copyBox'); box.value = text; box.focus(); box.select();
+    };
+    try {
+      navigator.clipboard.writeText(text).then(() => {
+        btn.textContent = 'Скопировано';
+        setTimeout(() => { if (btn.isConnected) btn.textContent = 'Скопировать некупленное'; }, 2000);
+      }, manual);
+    } catch (e) { manual(); }
+  }
+
+  // ── настройки ──
+  function settingsHTML() {
+    const chip = (id, act, v, on, label) => `<button class="chip" type="button" id="${id}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+    const sync = remoteRef ? 'Настройки и отметки в списке хранятся в вашем аккаунте и видны на других устройствах.'
+      : lsOK ? 'Настройки и отметки хранятся в этом браузере.' : 'Этот браузер не разрешает хранить настройки: после закрытия страницы они сбросятся.';
+    return `<div class="set"><h2 class="sheet-title">Настройки</h2>
+      <fieldset><legend>Сколько едоков</legend><div class="stepper">
+        <button type="button" id="peopleMinus" data-act="people" data-v="-1" aria-label="Меньше едоков"${state.people <= 1 ? ' disabled' : ''}>−</button>
+        <output id="peopleOut" aria-live="polite">${state.people}</output>
+        <button type="button" id="peoplePlus" data-act="people" data-v="1" aria-label="Больше едоков"${state.people >= 6 ? ' disabled' : ''}>+</button>
+      </div></fieldset>
+      <fieldset><legend>Не едим</legend><div class="chips">
+        ${chip('noPork', 'no', 'pork', state.no.pork, 'Свинину')}${chip('noFish', 'no', 'fish', state.no.fish, 'Рыбу')}${chip('noMeat', 'no', 'meat', state.no.meat, 'Мясо и рыбу совсем')}
+      </div></fieldset>
+      <fieldset><legend>Первый день недели</legend><div class="chips">
+        ${DOW_S.map((d, i) => chip('ws' + i, 'ws', i, state.ws === i, d)).join('')}
+      </div><p class="hint">В этот день начинается новое меню. Список покупок на него готов за два дня.</p></fieldset>
+      <p class="hint">Ритм готовки: обед и ужин по очереди, каждое блюдо на два дня. В первый день недели готовок две, в остальные по одной.</p>
+      <p class="hint">Если поменять ограничения или первый день, меню этой и следующей недели соберётся заново, отметки в списке сбросятся.</p>
+      <p class="hint">Продукты и сезоны подобраны под супермаркеты Сербии. ${sync}</p></div>`;
+  }
+  function refreshSettings() {
+    const id = document.activeElement && document.activeElement.id, top = sheetBody.scrollTop;
+    sheetBody.innerHTML = settingsHTML();
+    sheetBody.scrollTop = top;
+    const el = id && document.getElementById(id);
+    (el && !el.disabled ? el : $('#sheetClose')).focus({ preventScroll: true });
+  }
+  function dropWeeks() {
+    for (const off of [0, 1]) delete state.weeks[C.ymd(C.addDays(C.weekStart(now(), state.ws), 7 * off))];
+  }
+  function changeSetting(act, v) {
+    if (act === 'people') {
+      const p = Math.min(6, Math.max(1, state.people + Number(v)));
+      if (p === state.people) return;
+      state.people = p;
+    } else if (act === 'no') {
+      if (!has(state.no, v)) return;
+      dropWeeks(); state.no[v] = !state.no[v];
+    } else if (act === 'ws') {
+      const w = Number(v);
+      if (w === state.ws || !(w >= 0 && w <= 6)) return;
+      dropWeeks(); state.ws = w; dropWeeks();
+      sel.week = 0; sel.list = todayIndex() >= 5 ? 1 : 0;
+    }
+    touch(); render(); refreshSettings();
+  }
+
+  // ── нижний лист ──
+  function openSheet(html, label, kind) {
+    if (sheet.hidden) lastFocus = document.activeElement;
+    sheetBody.innerHTML = html;
+    sheet.setAttribute('aria-label', label);
+    sheet.hidden = false; sheetKind = kind || null;
+    sheetBody.scrollTop = 0;
+    $('#sheetClose').focus();
+  }
+  function closeSheet() {
+    if (sheet.hidden) return;
+    sheet.hidden = true; sheetBody.innerHTML = ''; sheetKind = null;
+    if (lastFocus && lastFocus.isConnected && lastFocus.focus) lastFocus.focus();
+  }
+  function openRecipe(off, i) {
+    const { start, month, week } = weekCtx(off), s = week.slots[i];
+    if (!s) return;
+    const dish = BY[s.id], d0 = C.addDays(start, s.d);
+    const days = week.slots.filter(x => x.m === 'B' && x.id === s.id).length;
+    const when = s.m === 'B' && days > 1
+      ? `${MEAL.B}, ${days} ${C.plural(days, 'раз', 'раза', 'раз')} за неделю`
+      : `${MEAL[s.m]}, ${DOW[C.dow(d0)]} ${d0.getDate()} ${MON[d0.getMonth()]}${s.k === 2 ? ' и следующий день' : ''}`;
+    openSheet(`<div class="hero is-plain"><p class="status">${when}</p>` +
+      `<h2 class="dish${dish.n.length > 15 ? ' long' : ''}">${esc(dish.n)}</h2>${subHTML(dish)}${factsHTML(dish, s.k)}</div>${recipeHTML(dish, s.k, month)}` +
+      (s.k === 2 && dish.keep ? noteHTML('rest', 'На второй день', `<p>${esc(dish.keep)}</p>`) : '') +
+      `<div class="actions"><button class="btn ghost" type="button" id="sheetSwap" data-act="swap" data-w="${off}" data-i="${i}">${s.m === 'B' ? 'Заменить этот завтрак' : 'Заменить блюдо'}</button></div>` +
+      (s.m === 'B' && days > 1 ? '<p class="hint">Завтрак заменится во все дни, где он стоит.</p>' : ''), dish.n, 'recipe');
+  }
+
+  // ── отрисовка и события ──
+  function render() {
+    if (!state) return;
+    const d = now();
+    lastDay = C.ymd(d);
+    $('#topDate').textContent = DOW[C.dow(d)] + ', ' + d.getDate() + ' ' + MON[d.getMonth()];
+    document.querySelectorAll('.tabs a').forEach(a => {
+      if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    view.innerHTML = tab === 'week' ? viewWeek() : tab === 'list' ? viewList() : viewToday();
+    if (tab === 'list') updateProgress();
+  }
+  function route() {
+    const h = (location.hash || '').replace('#', '');
+    const t = h === 'week' || h === 'list' ? h : 'today';
+    if (t !== tab) { tab = t; view.scrollTop = 0; }
+    render();
+  }
+  function onClick(e) {
+    if (e.target === sheet) { closeSheet(); return; }
+    const el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el || !state) return;
+    const a = el.dataset.act;
+    if (a === 'open') openRecipe(Number(el.dataset.w), Number(el.dataset.i));
+    else if (a === 'close') closeSheet();
+    else if (a === 'settings') openSheet(settingsHTML(), 'Настройки', 'settings');
+    else if (a === 'seg') {
+      sel[el.dataset.which] = Number(el.dataset.v) ? 1 : 0; render();
+      const b = document.getElementById(el.id); if (b) b.focus();
+    } else if (a === 'swap') {
+      const off = Number(el.dataset.w), i = Number(el.dataset.i), { start, key, week } = weekCtx(off), s = week.slots[i];
+      if (!s) return;
+      const old = s.id, next = C.swapNext(week.slots, i, genOpts(key, start, 0));
+      if (next === old) { el.textContent = 'Другого варианта сейчас нет'; return; }
+      if (s.m === 'B') week.slots.forEach(x => { if (x.m === 'B' && x.id === old) x.id = next; }); else s.id = next;
+      touch(); render(); openRecipe(off, i);
+      const b = $('#sheetSwap'); if (b) b.focus();
+    } else if (a === 'reroll') {
+      if (Date.now() - rerollArmed > 4000) {
+        rerollArmed = Date.now(); el.textContent = 'Нажмите ещё раз, чтобы пересобрать';
+        setTimeout(() => { if (el.isConnected && Date.now() - rerollArmed >= 4000) el.textContent = 'Пересобрать всю неделю'; }, 4100);
+        return;
+      }
+      rerollArmed = 0;
+      const { start, key, week } = weekCtx(Number(el.dataset.w));
+      week.rr = (week.rr + 1) % 1000;
+      week.slots = C.generate(genOpts(key, start, week.rr));
+      week.ticks = {}; week.b = BASE;
+      touch(); render();
+      const b = $('#reroll'); if (b) b.focus();
+    } else if (a === 'copy') copyList(el);
+    else if (a === 'nextlist') { sel.list = 1; if (tab === 'list') render(); else location.hash = '#list'; }
+    else if (a === 'people' || a === 'no' || a === 'ws') changeSetting(a, el.dataset.v);
+  }
+  function onChange(e) {
+    const el = e.target;
+    if (!el || !el.matches || !el.matches('input[data-tick]') || !state) return;
+    const w = state.weeks[el.dataset.wk];
+    if (!w) return;
+    if (el.checked) w.ticks[el.dataset.tick] = true; else delete w.ticks[el.dataset.tick];
+    touch(); updateProgress();
+  }
+  function start() {
+    refreshFuture();
+    sel.list = todayIndex() >= 5 ? 1 : 0;
+    if (!bound) {
+      bound = true;
+      document.addEventListener('click', onClick);
+      document.addEventListener('change', onChange);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+      window.addEventListener('hashchange', route);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible' || !state) return;
+        if (C.ymd(now()) !== lastDay) { sel.list = todayIndex() >= 5 ? 1 : 0; render(); }
+        if (remoteRef && Date.now() - lastPull > 60000) pull(remoteRef).then(applyRemote);
+      });
+    }
+    route();
+  }
+
+  async function boot() {
+    lsOK = probeLS();
+    const local = loadLocal();
+    const firstPull = connectRemote().then(ref => (ref ? pull(ref) : undefined)).catch(() => undefined);
+    if (local) { state = local; start(); firstPull.then(applyRemote); return; }
+    // первое открытие в этом браузере: недолго ждём сохранённое в аккаунте, чтобы меню не «прыгнуло»
+    const TIMEOUT = {};
+    const r = window.claude ? await Promise.race([firstPull, new Promise(res => setTimeout(() => res(TIMEOUT), 2500))]) : undefined;
+    if (r && r !== TIMEOUT) { state = r; saveLocal(); start(); return; }
+    state = defaults(); fresh = true;
+    // новая неделя начинается с дня первого открытия, чтобы сегодня уже было что готовить
+    state.ws = (lsOK || remoteRef) ? C.dow(now()) : 0;
+    start();
+    if (r === TIMEOUT) firstPull.then(applyRemote); else if (r === null) schedulePush();
+  }
+  boot();
+})();
+
+</script>
+</body>
+</html>
