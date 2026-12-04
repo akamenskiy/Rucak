@@ -471,13 +471,15 @@ const RAW_ING = {
 // ───────── Техника и посуда ─────────
 // Что должно быть на кухне, чтобы приготовить блюдо: у блюда это список gear. id: [название, опции]
 // Порядок строк — порядок в рецепте: техника, посуда, утварь. Нож, доска, миска и ложка есть у всех, их не пишем.
-// опции: ask — этого на кухне может не быть, а обойтись без него рецепт не умеет: в настройках можно
-//   отметить, что этого нет, и блюда с ним в меню не попадут;
+// опции: ask — это есть почти у всех, но может и не быть: в настройках можно отметить, что этого нет.
+//   Тогда блюдо готовят запасным способом (alt у блюда), а если его нет, блюдо в меню не попадает;
+//   opt — это есть не у всех: считаем, что этого нет, пока в настройках не отмечено обратное;
 //   hide — в рецепте не показываем: плита нужна почти каждому блюду
 const RAW_GEAR = {
   stove:    ['плита', { hide: 1 }],
   oven:     ['духовка', { ask: 1 }],
   blender:  ['блендер', { ask: 1 }],
+  airfryer: ['аэрогриль', { opt: 1 }],
   bigpot:   ['большая кастрюля'],
   pot:      ['кастрюля'],
   heavypot: ['казан или толстостенная кастрюля'],
@@ -501,6 +503,7 @@ const RAW_GEAR = {
 // sw — что делать, если продукт из рецепта кто-то не ест (см. «Замены в рецептах» ниже).
 // gear — что нужно на кухне (id из RAW_GEAR): только то, без чего по этим шагам не приготовить.
 //   Что рецепт сам разрешает заменить («натереть или мелко нарезать»), сюда не пишем. Проверка: node tests/gear.js
+// alt — запасные способы приготовления (см. «Способы приготовления» ниже).
 // tags — что не должно повторяться в одной неделе (первый тег — основа блюда).
 // Что блюдо содержит (мясо, рыбу, молочное…), отдельно не пишем: это следует из видов его продуктов.
 // ───────── Замены в рецептах ─────────
@@ -525,6 +528,31 @@ const oil = (...fix) => ({ to: 'ulje', as: 'растительное масло 
 const BREAD = plate('без хлеба');
 const BEEF = { to: 'junmleveno', as: 'говяжий фарш вместо смешанного' };
 
+// ───────── Способы приготовления ─────────
+// alt у блюда: запасные способы для кухни, где нет чего-то из gear. Берём первый способ, для которого всё есть:
+// сначала основной, потом запасные по порядку. Нет ни одного — блюдо в меню не попадает.
+//   gear — что нужно этому способу; say — как назвать изменение человеку: «на плите вместо духовки»
+//   fix — правки шагов: [шаг, было, стало] меняет фрагмент, [шаг, текст] заменяет шаг целиком.
+//     Число шагов не меняется: на номера шагов ссылаются правила замен
+//   sw — правила замен, которые в этом способе звучат иначе (остальные берутся из блюда)
+//   n, sub, t, a, keep — если способ меняет название, подзаголовок, время или совет на второй день
+// Духовку в шагах запасного способа не упоминаем даже для сравнения: проверка примет это за требование.
+const STOVE = 'на плите вместо духовки', AIR = 'в аэрогриле вместо духовки';
+// суп-пюре без блендера
+const mash = (...gear) => ({ gear, say: 'без блендера, толкушкой', fix: [[2, 'Пробить блендером', 'Размять толкушкой или вилкой прямо в кастрюле, до мелких кусочков']] });
+// пита без формы: не слоями, а рулетами — на противне или в аэрогриле
+const ROLL = 'Коры брать по две: сбрызнуть маслом, вдоль длинного края выложить полоску начинки и свернуть рулетом.';
+const ROLL_TRAY = ROLL + ' Рулеты выложить на смазанный маслом противень швом вниз.';
+const ROLL_AIR = ROLL + ' Длинный рулет разрезать так, чтобы куски помещались в корзину аэрогриля.';
+const GLAZE_TRAY = 'Яйцо взбить с половиной стакана йогурта и ложкой масла, смазать рулеты сверху.';
+const GLAZE_AIR = 'Яйцо взбить с двумя ложками йогурта и ложкой масла, смазать рулеты сверху.';
+const BAKE_TRAY = 'Выпекать 25–30 минут при 200 °C до золотистой корочки. Подавать с йогуртом.';
+const BAKE_AIR = 'Готовить в аэрогриле при 180 °C 15–18 минут, в один слой, в несколько заходов. В середине перевернуть. Готовые рулеты золотистые и хрустят. Подавать с йогуртом.';
+const KEEP_AIR = 'Хранить под полотенцем. Хороша холодной, а в аэрогриле согреется за 3–4 минуты при 160 °C.';
+// рыба готовится отдельно от гарнира: тому, кто её не ест, только яичница
+const EGGS = { say: 'вместо рыбы яичница', give: ['jaja', 8], own: [[2, '{Кто} — вместо рыбы яичница, два яйца на порцию: пожарить перед подачей, 3–4 минуты.']] };
+const FISH_DONE = 'Рыба готова, когда мякоть у хребта белая и легко отходит от кости.';
+
 const RAW_DISH = [
   { id: 'sarma', n: 'Сарма', sub: 'голубцы из квашеной капусты с копчёными рёбрами', sr: 'sarma',
     k: 2, t: 180, a: 40, m: '11-3', long: 1, tags: ['mince', 'kupus'],
@@ -548,6 +576,11 @@ const RAW_DISH = [
     k: 2, t: 80, a: 25, m: '10-4', tags: ['chicken', 'kupus'],
     ing: [['kkrezani', 1000], ['batak', 1000], ['luk', 2], ['beliluk', 3], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
     gear: ['stove', 'oven', 'deeppan', 'form'],
+    alt: [
+      { gear: ['stove', 'bigpot', 'deeppan'], say: STOVE, sub: 'квашеная капуста, тушённая с куриными бёдрами', keep: 'Разогревать на сковороде под крышкой.',
+        fix: [[2, 'Капусту переложить в большую кастрюлю, вдавить в неё курицу и зубчики чеснока, добавить лавровый лист и стакан воды.'],
+          [3, 'Тушить под крышкой на слабом огне 40–45 минут, пока мясо не начнёт легко отходить от кости. Снять крышку и держать на огне ещё 5–10 минут, чтобы ушла лишняя жидкость.']] },
+    ],
     sw: {
       luk: noLuk([0, 'Лук полукольцами обжарить до золотистого, добавить капусту, паприку и перец, тушить 15 минут.', 'Капусту с паприкой и перцем тушить на масле 15 минут.']),
     },
@@ -585,6 +618,11 @@ const RAW_DISH = [
     prep: 'Замочить фасоль в холодной воде на ночь.',
     ing: [['pasulj', 500], ['luk', 5], ['beliluk', 4], ['aleva', 2], ['lovor'], ['biber'], ['ulje'], ['hleb']],
     gear: ['stove', 'oven', 'pot', 'deeppan', 'form'],
+    alt: [
+      { gear: ['stove', 'pot', 'deeppan'], say: STOVE, sub: 'фасоль, томлённая с луком и паприкой', t: 120, keep: 'Хорош и холодным. Греть на сковороде.',
+        fix: [[2, 'В кастрюлю, где варилась фасоль, выложить слоями: фасоль, лук, фасоль, лук. Влить отвар, чтобы он едва покрывал верхний слой.'],
+          [3, 'Томить без крышки на самом слабом огне 30–35 минут, не перемешивая, пока отвар не загустеет. Корочки при этом не будет.']] },
+    ],
     sw: {
       hleb: BREAD,
     },
@@ -628,6 +666,12 @@ const RAW_DISH = [
     k: 2, t: 90, a: 30, m: 'all', tags: ['mince', 'potato'],
     ing: [['krompir', 1200], ['mleveno', 500], ['luk', 2], ['jaja', 3], ['mleko', 300], ['kpavlaka', 200], ['biber'], ['ulje']],
     gear: ['stove', 'oven', 'pan', 'form', 'foil'],
+    alt: [
+      { gear: ['stove', 'deeppan', 'pan'], say: STOVE, t: 80, keep: 'Разогревать порциями на сковороде под крышкой или в микроволновке.',
+        fix: [[1, 'В смазанную форму выложить слоями', 'В смазанную маслом глубокую сковороду выложить слоями'],
+          [2, 'Влить полстакана воды, накрыть крышкой и готовить на слабом огне 35–40 минут, пока картофель не станет мягким: нож должен входить в него без усилия.'],
+          [3, 'Яйца взбить с молоком и сметаной, залить мусаку, снова накрыть и держать на слабом огне ещё 10–12 минут, пока заливка не схватится. Румяной корочки при этом не будет.']] },
+    ],
     sw: {
       mleveno: BEEF,
       luk: noLuk([0, 'Лук мелко нарезать и обжарить, добавить фарш и жарить до рассыпчатости.', 'Фарш жарить на масле до рассыпчатости.']),
@@ -644,6 +688,12 @@ const RAW_DISH = [
     k: 2, t: 90, a: 40, m: '7-10', tags: ['mince', 'eggplant'],
     ing: [['patlidzan', 3], ['mleveno', 500], ['paradajz', 500], ['luk', 2], ['beliluk', 2], ['jaja', 2], ['kpavlaka', 200], ['kackavalj', 100], ['biber'], ['ulje']],
     gear: ['stove', 'oven', 'pan', 'form', 'tray', 'grater'],
+    alt: [
+      { gear: ['stove', 'deeppan', 'pan', 'grater'], say: STOVE, t: 80, a: 50, keep: 'Разогревать порциями на сковороде под крышкой или в микроволновке.',
+        fix: [[0, ' Смазать маслом и запечь 15 минут при 220 °C.', ' Обжарить на масле в несколько заходов, по 3 минуты с каждой стороны, до мягкости.'],
+          [2, 'В форму выложить слоями', 'В глубокую сковороду выложить слоями'],
+          [3, ' Запекать 30–35 минут при 190 °C.', ' Накрыть крышкой и держать на слабом огне 20–25 минут, пока заливка не схватится.']] },
+    ],
     sw: {
       mleveno: BEEF,
       luk: noLuk([1, 'Лук обжарить, добавить фарш, затем чеснок и нарезанные помидоры.', 'Фарш обжарить, добавить чеснок и нарезанные помидоры.']),
@@ -678,6 +728,11 @@ const RAW_DISH = [
     k: 2, t: 80, a: 30, m: '7-10', tags: ['pork', 'rice', 'pepper'],
     ing: [['svinjetina', 600], ['pirinac', 250], ['paprika', 3], ['paradajz', 500], ['luk', 2], ['tikvica', 1], ['sargarepa', 1], ['aleva', 1], ['biber'], ['ulje']],
     gear: ['stove', 'oven', 'deeppan', 'form'],
+    alt: [
+      { gear: ['stove', 'bigpot'], say: STOVE, sub: 'рис со свининой и овощами, в одной кастрюле', t: 70,
+        fix: [[2, 'Переложить в глубокую форму, влить', 'Разровнять, влить'],
+          [3, 'Накрыть крышкой и готовить на самом слабом огне 25–30 минут, не перемешивая, пока рис не впитает жидкость. Снять с огня и дать постоять под крышкой 10 минут.']] },
+    ],
     sw: {
       svinjetina: { to: 'pilfile', as: 'куриное филе вместо свинины', fix: [[0, 'Свинину кубиками обжарить до корочки.', 'Курицу кубиками обжарить до корочки.']] },
       luk: noLuk([0, 'Добавить лук, морковь и перец', 'Добавить морковь и перец']),
@@ -839,6 +894,11 @@ const RAW_DISH = [
     k: 2, t: 75, a: 25, m: '7-10', tags: ['vegbake', 'eggplant', 'pepper'],
     ing: [['patlidzan', 2], ['tikvica', 2], ['paprika', 3], ['krompir', 600], ['paradajz', 600], ['luk', 2], ['beliluk', 4], ['belisir', 300], ['origano'], ['ulje'], ['hleb']],
     gear: ['oven', 'tray'],
+    alt: [
+      { gear: ['stove', 'bigpot'], say: STOVE, n: 'Тушёные овощи', t: 65,
+        fix: [[1, 'Смешать всё в глубоком противне', 'Смешать всё в большой кастрюле'],
+          [2, 'Тушить под крышкой на слабом огне 40–45 минут, пару раз осторожно перемешать, пока картофель не станет мягким. Последние 10 минут держать без крышки, чтобы ушла лишняя жидкость.']] },
+    ],
     sw: {
       luk: noLuk(),
       belisir: plate('без белого сыра', 3, 'Подавать с белым сыром.', ''),
@@ -856,6 +916,7 @@ const RAW_DISH = [
     k: 2, t: 45, a: 20, m: '9-1', tags: ['pumpkin', 'soup'],
     ing: [['bundeva', 1200], ['krompir', 300], ['luk', 2], ['sargarepa', 2], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 200], ['biber'], ['ulje'], ['hleb']],
     gear: ['stove', 'blender', 'bigpot', 'pan'],
+    alt: [mash('stove', 'bigpot', 'pan', 'masher')],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости. Добавить тыкву', 'В кастрюле разогреть масло. Добавить тыкву']),
       pavlakakuv: off('без сливок', [2, ', влить сливки и прогреть', '']),
@@ -874,6 +935,12 @@ const RAW_DISH = [
     k: 2, t: 70, a: 25, m: 'all', tags: ['pie', 'greens'],
     ing: [['kore', 500], ['blitva', 500], ['belisir', 400], ['jaja', 4], ['jogurt', 700], ['ulje']],
     gear: ['oven', 'form'],
+    alt: [
+      { gear: ['oven', 'tray'], say: 'рулетами на противне, без формы', sub: 'слоёные рулеты с зеленью и белым сыром',
+        fix: [[1, ROLL_TRAY], [2, GLAZE_TRAY], [3, BAKE_TRAY]] },
+      { gear: ['airfryer'], say: AIR, sub: 'слоёные рулеты с зеленью и белым сыром', a: 35, keep: KEEP_AIR,
+        fix: [[1, ROLL_AIR], [2, GLAZE_AIR], [3, BAKE_AIR]] },
+    ],
     steps: [
       'Шпинат или блитву нарезать (замороженный разморозить и отжать). Смешать с раскрошенным сыром, тремя яйцами и половиной стакана йогурта.',
       'Форму смазать маслом. Класть коры по две: сбрызнуть маслом, размазать немного начинки, сверху следующие две. Последний слой — коры.',
@@ -903,6 +970,12 @@ const RAW_DISH = [
     k: 2, t: 55, a: 25, m: '9-12', tags: ['pastabake', 'pasta', 'cauli'],
     ing: [['karfiol', 800], ['makarone', 400], ['mleko', 600], ['puter', 50], ['kackavalj', 250], ['brasno', 2], ['biber']],
     gear: ['stove', 'oven', 'pot', 'form', 'grater', 'colander'],
+    alt: [
+      { gear: ['stove', 'pot', 'grater', 'colander'], say: STOVE, sub: 'в сырном соусе', t: 35, keep: 'Греть на сковороде или в микроволновке с ложкой молока.',
+        fix: [[0, 'Макароны варить на 2 минуты меньше, чем указано на пачке, за 5 минут до конца', 'Макароны варить столько, сколько указано на пачке, за 7 минут до конца'],
+          [2, 'Смешать макароны и капусту с соусом, посыпать остальным сыром.'],
+          [3, 'Накрыть крышкой и прогреть на слабом огне 3–4 минуты, пока сыр не расплавится. Румяной корочки при этом не будет.']] },
+    ],
     steps: [
       'Цветную капусту разобрать на соцветия. Макароны варить на 2 минуты меньше, чем указано на пачке, за 5 минут до конца добавить к ним капусту. Откинуть.',
       'Растопить масло, вмешать муку, понемногу влить молоко, помешивая. Варить до загустения. Вмешать две трети тёртого сыра, соль и перец.',
@@ -915,6 +988,11 @@ const RAW_DISH = [
     k: 2, t: 50, a: 15, m: 'all', tags: ['pastabake', 'pasta'],
     ing: [['makarone', 500], ['belisir', 400], ['jaja', 4], ['kpavlaka', 400], ['mleko', 200], ['puter', 30]],
     gear: ['stove', 'oven', 'pot', 'form', 'colander'],
+    alt: [
+      { gear: ['stove', 'pot', 'colander'], say: STOVE, sub: 'с белым сыром и яйцами', t: 25, a: 20, keep: 'Хороши и холодными. Греть на сковороде.',
+        fix: [[0, 'Макароны отварить на 2 минуты меньше, чем указано на пачке.', 'Макароны отварить столько, сколько указано на пачке.'],
+          [2, 'Вернуть всё в кастрюлю и греть на слабом огне 4–5 минут, всё время помешивая, пока соус не загустеет и не начнёт обволакивать макароны. Не кипятить: яйца свернутся хлопьями.']] },
+    ],
     steps: [
       'Макароны отварить на 2 минуты меньше, чем указано на пачке. Откинуть, вмешать сливочное масло.',
       'Сыр раскрошить, смешать с яйцами, сметаной и молоком. Соединить с макаронами.',
@@ -941,6 +1019,15 @@ const RAW_DISH = [
     k: 2, t: 70, a: 15, m: 'all', tags: ['chicken', 'potato'],
     ing: [['batak', 1200], ['krompir', 1200], ['kupus', 500], ['luk', 2], ['beliluk', 6], ['aleva', 1], ['sirce', 1], ['biber'], ['ulje']],
     gear: ['oven', 'tray'],
+    alt: [
+      { gear: ['stove', 'bigpot'], say: STOVE, sub: 'тушённые в одной кастрюле, с капустным салатом', t: 65, a: 25, keep: 'Греть на сковороде под крышкой. Салат нарезать свежий.',
+        fix: [[0, 'Смешать на противне с маслом, солью, паприкой', 'Смешать в миске с солью, паприкой'],
+          [1, 'выложить поверх кожей вверх.', 'обжарить на масле в большой кастрюле кожей вниз до румяной корочки, 6–8 минут. Если всё сразу не помещается, жарить в два захода.'],
+          [2, 'Сложить курицу в кастрюлю, сверху картофель, влить полстакана воды. Накрыть крышкой и тушить на слабом огне 35–40 минут, пока картофель не станет мягким, а мясо не начнёт легко отходить от кости. Один раз осторожно перемешать.']],
+        sw: { batak: { say: 'вместо курицы белый сыр', give: ['belisir', 400],
+          own: [[2, 'Сложить курицу в кастрюлю, сверху картофель, влить полстакана воды.', 'Картофель без курицы на оба дня ({кто}) тушить так же, но в отдельной кастрюле, с половиной стакана воды. Курицу сложить в большую кастрюлю, сверху остальной картофель, влить полстакана воды.'],
+            [3, '{Кто} — к картофелю и салату белый сыр, 100 г на порцию.']] } } },
+    ],
     sw: {
       batak: { say: 'вместо курицы белый сыр', give: ['belisir', 400],
         own: [[1, 'Курицу натереть', 'Картофель без курицы на оба дня ({кто}) переложить в отдельную форму и запекать рядом. Курицу натереть'], [3, '{Кто} — к картофелю и салату белый сыр, 100 г на порцию.']] },
@@ -1079,6 +1166,7 @@ const RAW_DISH = [
     k: 2, t: 35, a: 15, m: '9-12', tags: ['cauli', 'soup'],
     ing: [['karfiol', 1000], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['kackavalj', 100], ['biber'], ['ulje'], ['hleb']],
     gear: ['stove', 'blender', 'bigpot', 'grater'],
+    alt: [mash('stove', 'bigpot', 'grater', 'masher')],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости. Добавить капусту', 'В кастрюле разогреть масло. Добавить капусту']),
       pavlakakuv: off('без сливок', [2, ', влить сливки и прогреть', '']),
@@ -1112,6 +1200,7 @@ const RAW_DISH = [
     k: 2, t: 30, a: 15, m: '5-10', tags: ['zucchini', 'soup'],
     ing: [['tikvica', 4], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
     gear: ['stove', 'blender', 'bigpot'],
+    alt: [mash('stove', 'bigpot', 'masher')],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости. Добавить кабачки', 'В кастрюле разогреть масло. Добавить кабачки']),
       pavlakakuv: off('без сливок', [2, ', влить сливки и прогреть', '']),
@@ -1225,6 +1314,12 @@ const RAW_DISH = [
     k: 2, t: 70, a: 25, m: '9-3', tags: ['pie', 'leek'],
     ing: [['praziluk', 4], ['jaja', 3], ['jogurt', 700], ['belisir', 300], ['kore', 500], ['biber'], ['ulje']],
     gear: ['stove', 'oven', 'pan', 'form'],
+    alt: [
+      { gear: ['stove', 'oven', 'pan', 'tray'], say: 'рулетами на противне, без формы', sub: 'слоёные рулеты с луком-пореем и белым сыром',
+        fix: [[2, ROLL_TRAY], [3, GLAZE_TRAY + ' ' + BAKE_TRAY]] },
+      { gear: ['stove', 'airfryer', 'pan'], say: AIR, sub: 'слоёные рулеты с луком-пореем и белым сыром', a: 35, keep: KEEP_AIR,
+        fix: [[2, ROLL_AIR], [3, GLAZE_AIR + ' ' + BAKE_AIR]] },
+    ],
     steps: [
       'Порей разрезать вдоль, промыть и нарезать полукольцами. Томить в масле 10 минут до мягкости, посолить, остудить.',
       'Смешать порей с раскрошенным сыром, двумя яйцами и половиной стакана йогурта. Поперчить.',
@@ -1408,6 +1503,14 @@ const RAW_DISH = [
     k: 1, t: 40, a: 15, m: 'all', tags: ['fish'],
     ing: [['pastrmka', 4], ['krompir', 800], ['limun', 1], ['beliluk', 4], ['persun', 0.5], ['biber'], ['ulje']],
     gear: ['oven', 'tray'],
+    alt: [
+      { gear: ['airfryer'], say: AIR, n: 'Форель в аэрогриле', t: 45, sw: { pastrmka: EGGS },
+        fix: [[0, 'Картофель дольками смешать с маслом и солью. Готовить в аэрогриле при 200 °C 18–20 минут, один раз встряхнуть корзину: дольки должны стать румяными и мягкими. Переложить в миску и накрыть.'],
+          [2, 'Рыбу смазать маслом и готовить в аэрогриле при 200 °C 12–14 минут, не больше двух рыб за раз, в середине перевернуть. ' + FISH_DONE]] },
+      { gear: ['stove', 'pot', 'pan'], say: STOVE, n: 'Жареная форель', t: 35, a: 25, sw: { pastrmka: EGGS },
+        fix: [[0, 'Картофель дольками отварить в подсоленной воде, 12–15 минут, до мягкости. Слить воду, заправить маслом.'],
+          [2, 'Рыбу обжарить на масле на среднем огне, по 5–6 минут с каждой стороны. ' + FISH_DONE]] },
+    ],
     sw: {
       pastrmka: { say: 'вместо рыбы яичница', give: ['jaja', 8],
         own: [[2, 'Сдвинуть картофель, положить рыбу', 'Картофель без рыбы ({кто}) переложить в отдельную форму и запекать рядом. Остальной сдвинуть, положить рыбу'], [2, '{Кто} — вместо рыбы яичница, два яйца на порцию: пожарить перед подачей, 3–4 минуты.']] },
@@ -1422,6 +1525,16 @@ const RAW_DISH = [
     k: 1, t: 40, a: 15, m: 'all', tags: ['fish'],
     ing: [['skusa', 1200], ['luk', 2], ['limun', 1], ['persun', 0.5], ['pirinac', 300], ['biber'], ['ulje']],
     gear: ['stove', 'oven', 'pot', 'tray'],
+    alt: [
+      { gear: ['stove', 'airfryer', 'pot'], say: AIR, n: 'Скумбрия в аэрогриле',
+        fix: [[0, 'Лук кольцами выложить на противень, сверху рыбу и ломтики лимона.', 'Лук кольцами выложить в корзину аэрогриля, сверху рыбу и ломтики лимона.'],
+          [1, 'Готовить в аэрогриле при 190 °C 15–18 минут, в один слой. Рыба готова, когда кожа зарумянилась, а мякоть у хребта легко отходит от кости.']],
+        sw: { luk: noLuk([0, 'Лук кольцами выложить в корзину аэрогриля, сверху рыбу и ломтики лимона.', 'Рыбу выложить в корзину аэрогриля, сверху ломтики лимона.']) } },
+      { gear: ['stove', 'pot', 'pan'], say: STOVE, n: 'Жареная скумбрия', t: 30, a: 20,
+        fix: [[0, ' Лук кольцами выложить на противень, сверху рыбу и ломтики лимона. Сбрызнуть маслом.', ' Лук нарезать кольцами.'],
+          [1, 'Рыбу жарить на масле на среднем огне, по 6–7 минут с каждой стороны, пока кожа не зарумянится, а мякоть у хребта не начнёт легко отходить от кости. Рыбу снять, в той же сковороде 3–4 минуты обжарить лук. Подавать с луком и ломтиками лимона.']],
+        sw: { luk: noLuk([0, ' Лук нарезать кольцами.', ''], [1, ' Рыбу снять, в той же сковороде 3–4 минуты обжарить лук. Подавать с луком и ломтиками лимона.', ' Подавать с ломтиками лимона.']) } },
+    ],
     sw: {
       skusa: { say: 'вместо рыбы яичница', give: ['jaja', 8], own: [[2, '{Кто} — вместо рыбы яичница, два яйца на порцию: пожарить перед подачей, 3–4 минуты.']] },
       luk: noLuk([0, 'Лук кольцами выложить на противень, сверху рыбу и ломтики лимона.', 'Рыбу выложить на противень, сверху ломтики лимона.']),
@@ -1502,6 +1615,12 @@ const RAW_DISH = [
     k: 1, t: 35, a: 20, m: 'all', tags: ['pork'],
     ing: [['vrat', 700], ['krompir', 1000], ['beliluk', 3], ['aleva', 0.5], ['biber'], ['ulje']],
     gear: ['stove', 'oven', 'pan', 'tray'],
+    alt: [
+      { gear: ['stove', 'airfryer', 'pan'], say: 'картофель в аэрогриле вместо духовки', sub: 'на сковороде, с картофелем из аэрогриля',
+        fix: [[0, ', запекать 30 минут при 220 °C.', '. Готовить в аэрогриле при 200 °C 18–20 минут, один раз встряхнуть корзину: дольки должны стать румяными и мягкими.']] },
+      { gear: ['stove', 'lidpan', 'pan'], say: 'картофель на сковороде вместо духовки', sub: 'на сковороде, с жареным картофелем',
+        fix: [[0, ', запекать 30 минут при 220 °C.', ' и жарить на второй сковороде под крышкой на среднем огне 20–25 минут, переворачивая каждые 5 минут, пока дольки не станут румяными и мягкими.']] },
+    ],
     sw: {
       vrat: { say: 'вместо мяса яичница', give: ['jaja', 8], own: [[1, '{Кто} — вместо мяса яичница, два яйца на порцию: пожарить на отдельной сковороде, 3–4 минуты.']] },
     },
@@ -1906,14 +2025,17 @@ const Core = (() => {
 
   // ── техника и посуда ──
   const GEAR = Object.create(null);
-  for (const id of Object.keys(RAW_GEAR)) { const [n, o] = RAW_GEAR[id]; GEAR[id] = { id, n, ask: !!(o && o.ask), hide: !!(o && o.hide) }; }
-  const GEAR_ORDER = Object.keys(RAW_GEAR), GEAR_ASK = GEAR_ORDER.filter(id => GEAR[id].ask).map(id => GEAR[id]);
-  // чего нет на кухне (lack): список из хранилища или после правки — только то, о чём спрашиваем, по порядку справочника
-  function cleanLack(list) {
-    const lack = new Set(Array.isArray(list) ? list : []);
-    return GEAR_ASK.filter(g => lack.has(g.id)).map(g => g.id);
-  }
-  // блюдо есть на чём приготовить; lack — Set того, чего на кухне нет
+  for (const id of Object.keys(RAW_GEAR)) { const [n, o] = RAW_GEAR[id]; GEAR[id] = { id, n, ask: !!(o && o.ask), opt: !!(o && o.opt), hide: !!(o && o.hide) }; }
+  const GEAR_ORDER = Object.keys(RAW_GEAR);
+  const GEAR_ASK = GEAR_ORDER.filter(id => GEAR[id].ask).map(id => GEAR[id]), GEAR_OPT = GEAR_ORDER.filter(id => GEAR[id].opt).map(id => GEAR[id]);
+  // Кухня в настройках записана двумя списками: lack — чего нет из того, что есть почти у всех (ask),
+  // have — что есть из того, чего у многих нет (opt). Список из хранилища или после правки:
+  // только то, о чём спрашиваем, по порядку справочника
+  const cleanGear = (list, from) => { const set = new Set(Array.isArray(list) ? list : []); return from.filter(g => set.has(g.id)).map(g => g.id); };
+  const cleanLack = list => cleanGear(list, GEAR_ASK), cleanHave = list => cleanGear(list, GEAR_OPT);
+  // всё, чего на кухне нет: отмеченное в lack и не отмеченное в have. Дальше логика работает с этим Set
+  const missing = (lack, have) => new Set(lack.concat(GEAR_OPT.filter(g => !have.includes(g.id)).map(g => g.id)));
+  // способ есть на чём приготовить; lack — Set того, чего на кухне нет (не задан — есть всё)
   const usable = (d, lack) => !lack || !d.gear.some(g => lack.has(g));
   // что понадобится для блюда, по-человечески
   const gearNames = d => d.gear.filter(g => !GEAR[g].hide).map(g => GEAR[g].n);
@@ -1921,7 +2043,7 @@ const Core = (() => {
   const DISHES = RAW_DISH.map(d => {
     // kinds: что блюдо содержит — виды всех его продуктов (фрукт месяца считаем фруктом)
     const kinds = new Set(d.ing.flatMap(([id]) => (id === 'voce' ? ['fruit'] : [...ING[id].kinds])));
-    return Object.assign({}, d, {
+    const base = Object.assign({}, d, {
       months: months(d.m), seasonal: d.m !== 'all', B: d.meal === 'B',
       soup: d.tags.includes('soup'), vt: d.tags.filter(t => t !== 'soup'),
       // prod: в блюде есть продукт с сезоном, а не только «зимнее/летнее по погоде»
@@ -1930,7 +2052,25 @@ const Core = (() => {
       kinds, meat: kinds.has('meat'), fish: kinds.has('fish'), flesh: kinds.has('meat') || kinds.has('fish'),
       sw: rules(d.sw), ban: dishKey(d.id), gear: GEAR_ORDER.filter(g => (d.gear || []).includes(g)),
     });
+    // vars: способы приготовления — основной и запасные (alt) по порядку. Запасной способ — то же блюдо
+    // со своими шагами, посудой и правилами замен; чего он не меняет, берётся из основного.
+    // way — как назвать способ человеку (у основного пусто)
+    base.vars = [base].concat((d.alt || []).map(w => {
+      const steps = d.steps.slice();
+      for (const f of w.fix || []) steps[f[0]] = f.length < 3 ? f[1] : steps[f[0]].replace(f[1], () => f[2]);
+      const v = Object.assign(Object.create(base), {
+        steps, way: w.say, gear: GEAR_ORDER.filter(g => w.gear.includes(g)), sw: rules(Object.assign({}, d.sw, w.sw)),
+      });
+      for (const k of ['n', 'sub', 't', 'a', 'keep']) if (w[k] !== undefined) v[k] = w[k];
+      return v;
+    }));
+    return base;
   });
+  // Способ, которым блюдо приготовят на этой кухне: первый, для которого всё есть; null — готовить не на чем.
+  // В слотах недели лежит id блюда, а не способ: способ выбираем по кухне каждый раз заново
+  const view = (d, lack) => d.vars.find(v => usable(v, lack)) || null;
+  // то же для блюда, которое уже стоит в меню: если готовить не на чем (прошедший день), показываем основной способ
+  const shown = (d, lack) => view(d, lack) || d.vars[0];
   const BY = Object.create(null);
   for (const d of DISHES) BY[d.id] = d;
 
@@ -2009,7 +2149,7 @@ const Core = (() => {
   // уже стоит в прошедшем дне, по-прежнему показываем с заменами продуктов
   const dropped = (d, who) => who.some(no => no.has(d.ban));
   // блюдо годится в меню: по сезону, не убрано, есть на чём приготовить и готовится для всех едоков
-  const allowed = (d, month, who, lack) => d.months.includes(month) && !dropped(d, who) && usable(d, lack) && !!fit(d, who, month);
+  const allowed = (d, month, who, lack) => { const v = d.months.includes(month) && !dropped(d, who) && view(d, lack); return !!v && !!fit(v, who, month); };
   // план блюда, которое уже стоит в меню: если оно больше не годится (прошедший день), показываем как в рецепте
   const plan = (dish, who, month) => fit(dish, who, month) || fit(dish, NONE, month);
   const listed = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1]);
@@ -2041,7 +2181,10 @@ const Core = (() => {
   function generate(o) {
     const rand = rng(hash(o.key + '|' + (o.rr || 0)));
     const plans = new Map(), from = o.from || 0;
-    for (const x of DISHES) { const p = x.months.includes(o.month) && !dropped(x, o.who) && usable(x, o.lack) && fit(x, o.who, o.month); if (p) plans.set(x, p); }
+    for (const x of DISHES) {
+      const v = x.months.includes(o.month) && !dropped(x, o.who) && view(x, o.lack), p = v && fit(v, o.who, o.month);
+      if (p) plans.set(x, p);
+    }
     const ok = DISHES.filter(x => plans.has(x));
     // P: блюдо, как его приготовят этим едокам (без замен то же, что в рецепте)
     const P = x => plans.get(x) || x;
@@ -2170,13 +2313,13 @@ const Core = (() => {
   // ticks: {ключ: сколько уже куплено}. У каждой позиции: need — сколько нужно всего, have — сколько куплено
   // (−1: не куплено), buy — сколько купить сейчас, done — куплено достаточно, set — что записать при отметке.
   // extra — куплено, а в меню больше не входит.
-  function shopping(slots, people, who, month, ticks) {
+  function shopping(slots, people, who, month, ticks, lack) {
     const map = new Map(), pantry = new Set();
     for (const s of slots) {
       const dish = BY[s.id];
       if (!dish) continue;
       const f = people * s.k / 4;
-      for (const { id, q, part } of plan(dish, who, month).ing) {
+      for (const { id, q, part } of plan(shown(dish, lack), who, month).ing) {
         const g = ING[id];
         if (g.sec === 'pantry') { pantry.add(id); continue; }
         const late = s.d >= 4 && g.per;
@@ -2276,7 +2419,10 @@ const Core = (() => {
   // сезонные продукты, под которые в этом месяце есть блюда (с учётом ограничений)
   function inSeason(month, who, lack) {
     const usedNow = new Set();
-    for (const d of DISHES) { const p = d.months.includes(month) && !dropped(d, who) && usable(d, lack) && fit(d, who, month); if (p) for (const e of p.ing) usedNow.add(e.id); }
+    for (const d of DISHES) {
+      const v = d.months.includes(month) && !dropped(d, who) && view(d, lack), p = v && fit(v, who, month);
+      if (p) for (const e of p.ing) usedNow.add(e.id);
+    }
     const out = [];
     for (const id of ING_ORDER) {
       const g = ING[id];
@@ -2287,11 +2433,11 @@ const Core = (() => {
     return out;
   }
   // блюда недели, в которых есть сезонный продукт
-  function seasonalIn(slots, month, who) {
+  function seasonalIn(slots, month, who, lack) {
     const out = [];
     for (const s of slots) {
       const d = BY[s.id];
-      if (d && !out.includes(d.id) && plan(d, who, month).ing.some(e => ING[e.id].m)) out.push(d.id);
+      if (d && !out.includes(d.id) && plan(shown(d, lack), who, month).ing.some(e => ING[e.id].m)) out.push(d.id);
     }
     return out;
   }
@@ -2299,7 +2445,7 @@ const Core = (() => {
   return {
     SECTIONS, PLAN, KIND, ING, DISHES, BY, TREE, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
     generate, gaps, dayMeals, swapNext, shopping, fit, plan, cook, said, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
-    covered, cleanNo, noName, listed, dishKey, dropped, GEAR, GEAR_ASK, cleanLack, usable, gearNames,
+    covered, cleanNo, noName, listed, dishKey, dropped, GEAR, GEAR_ASK, GEAR_OPT, cleanLack, cleanHave, missing, view, shown, gearNames,
   };
 })();
 
@@ -2321,7 +2467,7 @@ const Core = (() => {
   const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
   const LS = 'rucak.v1';
   const BASE = 4; // версия базы блюд: рецепты и правила замен в них
-  const VERSION = '1.6'; // версия приложения: меняется вместе с записью в CHANGELOG.md
+  const VERSION = '1.7'; // версия приложения: меняется вместе с записью в CHANGELOG.md
   const CHANGELOG = 'https://github.com/akamenskiy/Rucak/blob/main/CHANGELOG.md';
 
   const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
@@ -2334,10 +2480,10 @@ const Core = (() => {
   // no — что не едят все: список id видов и продуктов и ключей блюд (Core.cleanNo);
   // who — едоки по порядку: необязательное имя и что не ест именно этот едок.
   // В who лежат только заполненные записи; действуют первые people из них.
-  // lack — чего нет на кухне: список id техники и посуды (Core.cleanLack).
+  // lack — чего нет на кухне, have — что на ней есть из необязательного: списки id техники (Core.cleanLack, cleanHave).
   const QUICK = ['pork', 'fish', 'meat']; // частые запреты: в настройках всегда на виду
   function defaults() {
-    return { v: 3, t: 0, people: 2, ws: 0, no: [], who: [], lack: [], weeks: {} };
+    return { v: 3, t: 0, people: 2, ws: 0, no: [], who: [], lack: [], have: [], weeks: {} };
   }
   // до версии 1.3 запретов было три, и «мясо» означало «ни мяса, ни рыбы»
   const readNo = r => C.cleanNo(Array.isArray(r) ? r.slice(0, 300)
@@ -2349,7 +2495,12 @@ const Core = (() => {
   function bansOf(s) {
     return Array.from({ length: s.people }, (_, i) => new Set(s.no.concat(s.who[i] ? s.who[i].no : [])));
   }
-  const lackOf = () => new Set(state.lack);
+  // всё, чего на кухне нет
+  const lackOf = () => C.missing(state.lack, state.have);
+  // блюдо таким, каким его готовят на этой кухне: со своими шагами, посудой, а иногда и названием
+  const dishOf = id => (BY[id] ? C.shown(BY[id], lackOf()) : undefined);
+  // как назвать запрет: блюдо — так же, как оно названо в меню
+  const banName = id => (BY[id.slice(5)] && id === BY[id.slice(5)].ban ? dishOf(id.slice(5)).n : C.noName(id));
   // как называть едоков в рецепте: именем, а без имени — по номеру строки в настройках
   const names = () => Array.from({ length: state.people }, (_, i) => (state.who[i] && state.who[i].name) || 'едок ' + (i + 1));
   // всё, что пришло из хранилища, проверяем: наружу попадают только известные блюда и числа
@@ -2360,7 +2511,7 @@ const Core = (() => {
     if (Number.isInteger(r.people) && r.people >= 1 && r.people <= 6) s.people = r.people;
     if (Number.isInteger(r.ws) && r.ws >= 0 && r.ws <= 6) s.ws = r.ws;
     s.no = readNo(r.no);
-    s.lack = C.cleanLack(r.lack);
+    s.lack = C.cleanLack(r.lack); s.have = C.cleanHave(r.have);
     if (Array.isArray(r.who)) s.who = trimWho(r.who.slice(0, 6).map(p => ({ name: cleanName(p && p.name), no: readNo(p && p.no) })));
     if (r.weeks && typeof r.weeks === 'object') {
       for (const key of Object.keys(r.weeks).slice(0, 12)) {
@@ -2494,7 +2645,7 @@ const Core = (() => {
   }
   // что сегодня готовим из обеда и ужина: сначала блюдо на два дня
   function cooksOf(meals) {
-    return ['L', 'D'].filter(m => meals[m] && meals[m].type === 'cook').map(m => Object.assign({ m, dish: BY[meals[m].s.id] }, meals[m])).sort((a, b) => b.s.k - a.s.k);
+    return ['L', 'D'].filter(m => meals[m] && meals[m].type === 'cook').map(m => Object.assign({ m, dish: dishOf(meals[m].s.id) }, meals[m])).sort((a, b) => b.s.k - a.s.k);
   }
   const todayIndex = () => C.diffDays(C.weekStart(now(), state.ws), now());
 
@@ -2524,15 +2675,17 @@ const Core = (() => {
       rows.push(`<li><span class="nm">${esc(g.n)}${g.m ? SZN : ''}${tag}</span>${qty ? `<i class="lead"></i><b class="q">${esc(qty)}</b>` : ''}</li>`);
     }
     pantry.push('соль');
-    const said = C.said(p, who), gear = C.gearNames(dish);
+    // что изменено: сначала способ приготовления (кухня), потом продукты (ограничения)
+    const said = (dish.way ? [upper(dish.way)] : []).concat(C.said(p, who)), gear = C.gearNames(dish);
+    const why = !dish.way ? 'под ваши ограничения' : said.length > 1 ? 'под вашу кухню и ограничения' : 'под вашу кухню';
     const steps = C.cook(dish, p, who).map(x => `<li><span>${esc(x.t)}${x.notes.map(n => `<span class="solo">${esc(n)}</span>`).join('')}</span></li>`).join('');
-    return (said.length ? noteHTML('', 'Рецепт изменён под ваши ограничения', `<p>${esc(said.join('. '))}.</p>`) : '') +
+    return (said.length ? noteHTML('', 'Рецепт изменён ' + why, `<p>${esc(said.join('. '))}.</p>`) : '') +
       `<section class="block"><h3>Продукты</h3><ul class="ing">${rows.join('')}</ul><p class="pantry">Из запасов: ${esc(pantry.join(', '))}.</p></section>` +
       `<section class="block"><h3>Как готовить</h3>${gear.length ? `<p class="gear">Понадобится: ${esc(gear.join(', '))}.</p>` : ''}<ol class="steps">${steps}</ol></section>`;
   }
   const noteHTML = (cls, head, body) => `<section class="note ${cls}"><h3>${esc(head)}</h3>${body}</section>`;
   function statusText(m, e) {
-    const dish = BY[e.s.id];
+    const dish = dishOf(e.s.id);
     if (m === 'B') return fmtTime(dish.t);
     if (e.type === 'rest') return 'вчерашнее, только разогреть';
     return (e.s.k === 2 ? 'готовим на два дня, ' : 'готовим, ') + fmtTime(dish.t);
@@ -2551,7 +2704,7 @@ const Core = (() => {
     for (const m of MEALS) {
       const e = t.meals[m];
       if (!e) { h += `<li class="mbig is-none"><span class="mb-top"><span class="mb-meal">${MEAL[m]}</span><span class="mb-st">не запланировано</span></span></li>`; continue; }
-      const dish = BY[e.s.id];
+      const dish = dishOf(e.s.id);
       h += `<li><button class="mbig is-${markOf(m, e)}" type="button" data-act="open" data-w="${t.off}" data-i="${e.i}">` +
         `<span class="mb-top"><span class="mb-meal">${MEAL[m]}</span><span class="mb-st">${statusText(m, e)}</span></span>` +
         `<span class="mb-name${dish.n.length > 16 ? ' long' : ''}">${esc(dish.n)}</span></button></li>`;
@@ -2583,7 +2736,7 @@ const Core = (() => {
   function viewWeek() {
     const { start, month, week } = weekCtx(sel.week);
     const today = C.ymd(now());
-    const who = bansOf(state), strip = C.inSeason(month, who, lackOf()), inMenu = C.seasonalIn(week.slots, month, who).map(id => lower(BY[id].n));
+    const who = bansOf(state), strip = C.inSeason(month, who, lackOf()), inMenu = C.seasonalIn(week.slots, month, who, lackOf()).map(id => lower(dishOf(id).n));
     let h = segHTML('week') + '<p class="lead-text">' +
       (strip.length ? `В сезоне: ${esc(strip.join(', '))}. ` : '') +
       (inMenu.length ? `На этой неделе из них готовим: ${esc(inMenu.join(', '))}.` : 'На этой неделе блюд из сезонных продуктов нет.') + '</p><ol class="week">';
@@ -2593,7 +2746,7 @@ const Core = (() => {
       for (const m of MEALS) {
         const e = meals[m];
         if (!e) { h += `<span class="mrow"><span class="mk"></span><span class="ml">${MEAL[m]}</span><span class="mn none">не запланировано</span></span>`; continue; }
-        const dish = BY[e.s.id];
+        const dish = dishOf(e.s.id);
         h += `<button class="mrow" type="button" id="row-${d}-${m}" data-act="open" data-w="${sel.week}" data-i="${e.i}"><span class="mk ${markOf(m, e)}"></span>` +
           `<span class="ml">${MEAL[m]}</span><span class="mn">${esc(dish.n)}</span>${m !== 'B' && e.type === 'cook' && e.s.k === 2 ? '<span class="mx">на 2 дня</span>' : ''}</button>`;
       }
@@ -2607,7 +2760,7 @@ const Core = (() => {
   // ── экран «Покупки» ──
   function viewList() {
     const { start, key, month, week } = weekCtx(sel.list);
-    const sh = C.shopping(week.slots, state.people, bansOf(state), month, week.ticks);
+    const sh = C.shopping(week.slots, state.people, bansOf(state), month, week.ticks, lackOf());
     const rowHTML = (tick, ing, attrs, qty) => {
       const g = ING[ing], id = 'tick-' + tick.replace('@', '-');
       return `<label class="row" for="${id}"><input type="checkbox" id="${id}" data-tick="${tick}" data-wk="${key}"${attrs}>` +
@@ -2642,7 +2795,7 @@ const Core = (() => {
   }
   function listText() {
     const { start, month, week } = weekCtx(sel.list);
-    const sh = C.shopping(week.slots, state.people, bansOf(state), month, week.ticks), L =['Покупки на ' + range(start), ''];
+    const sh = C.shopping(week.slots, state.people, bansOf(state), month, week.ticks, lackOf()), L =['Покупки на ' + range(start), ''];
     // в списке только то, чего не хватает: у купленного частично — сколько докупить
     const line = e => { const q = C.fmtAmount(e.id, e.buy); return '– ' + ING[e.id].n + ' (' + ING[e.id].sr + ')' + (q ? ': ' + q : ''); };
     for (const g of sh.groups) {
@@ -2675,7 +2828,7 @@ const Core = (() => {
     const set = new Set(no), w = who >= 0 ? ` data-who="${who}"` : '';
     return QUICK.concat(no.filter(id => !QUICK.includes(id))).map(id => {
       const cov = C.covered(id, set);
-      return `<button class="chip" type="button" id="${pre}-${id}" data-act="no" data-v="${id}"${w} aria-pressed="${cov || set.has(id)}"${cov ? ' disabled' : ''}>${esc(C.noName(id))}</button>`;
+      return `<button class="chip" type="button" id="${pre}-${id}" data-act="no" data-v="${id}"${w} aria-pressed="${cov || set.has(id)}"${cov ? ' disabled' : ''}>${esc(banName(id))}</button>`;
     }).join('') + `<button class="chip more" type="button" id="${pre}More" data-act="pick"${w}>Другое…</button>`;
   }
   // когда под ограничения не хватает блюд, говорим об этом прямо: из меню выпадает блюдо с продуктом,
@@ -2723,7 +2876,10 @@ const Core = (() => {
       </div>${whoLink}</fieldset>${who}
       <fieldset><legend>Нет на кухне</legend><div class="chips">
         ${C.GEAR_ASK.map(g => chip('lack-' + g.id, 'lack', g.id, state.lack.includes(g.id), esc(upper(g.n)))).join('')}
-      </div><p class="hint">Отметьте, чего у вас нет: блюда, которым это нужно, в меню не попадут.</p></fieldset>${warnHTML()}
+      </div><p class="hint">Отметьте, чего у вас нет. Блюда, которым это нужно, готовятся по-другому, а если по-другому нельзя, в меню не попадают.</p></fieldset>
+      <fieldset><legend>Есть на кухне</legend><div class="chips">
+        ${C.GEAR_OPT.map(g => chip('have-' + g.id, 'have', g.id, state.have.includes(g.id), esc(upper(g.n)))).join('')}
+      </div><p class="hint">Отметьте, если есть: когда нет духовки, пита, рыба и картофель готовятся в нём.</p></fieldset>${warnHTML()}
       <fieldset><legend>Первый день недели</legend><div class="chips">
         ${DOW_S.map((d, i) => chip('ws' + i, 'ws', i, state.ws === i, d)).join('')}
       </div><p class="hint">В этот день начинается новое меню. Список покупок на него готов за два дня.</p></fieldset>
@@ -2760,7 +2916,7 @@ const Core = (() => {
   }
   // всё, что ограничивает меню: запреты каждого едока (общие вместе с личными, без закрытых более общими)
   // и то, чего нет на кухне
-  const noKey = () => bansOf(state).map(no => C.cleanNo([...no]).join()).join('|') + '#' + state.lack.join();
+  const noKey = () => bansOf(state).map(no => C.cleanNo([...no]).join()).join('|') + '#' + [...lackOf()].join();
   // поставить или снять запрет в общем списке (who < 0) или в списке едока
   function toggleNo(who, id) {
     const flip = no => C.cleanNo(no.includes(id) ? no.filter(x => x !== id) : no.concat(id));
@@ -2784,10 +2940,10 @@ const Core = (() => {
       state.people = p;
     } else if (act === 'no') {
       if (!toggleNo(i, v)) return;
-    } else if (act === 'lack') {
-      const lack = C.cleanLack(state.lack.includes(v) ? state.lack.filter(x => x !== v) : state.lack.concat(v));
-      if (lack.join() === state.lack.join()) return;
-      state.lack = lack;
+    } else if (act === 'lack' || act === 'have') {
+      const was = state[act], list = (act === 'lack' ? C.cleanLack : C.cleanHave)(was.includes(v) ? was.filter(x => x !== v) : was.concat(v));
+      if (list.join() === was.join()) return;
+      state[act] = list;
     } else if (act === 'ws') {
       const w = Number(v);
       if (w === state.ws || !(w >= 0 && w <= 6)) return;
@@ -2837,7 +2993,7 @@ const Core = (() => {
     const byName = (a, b) => a.n.localeCompare(b.n, 'ru');
     h += `<details class="grp" data-q="блюда"><summary><span>Блюда</span><span class="cnt"></span></summary>` +
       [['Завтраки', d => d.B], ['Супы', d => d.soup], ['Обеды и ужины', d => !d.B && !d.soup]].map(([t, f]) =>
-        `<p class="pick-sub">${t}</p><div class="chips">${C.DISHES.filter(f).sort(byName).map(d => chip(d.ban, d.n, d.n + ' ' + (d.sr || ''))).join('')}</div>`).join('') + '</details>';
+        `<p class="pick-sub">${t}</p><div class="chips">${C.DISHES.filter(f).map(d => dishOf(d.id)).sort(byName).map(d => chip(d.ban, d.n, d.n + ' ' + (d.sr || ''))).join('')}</div>`).join('') + '</details>';
     h += `<p class="hint" id="pickNone" hidden>В рецептах нет ни такого продукта, ни такого блюда.</p><div id="pickWarn" aria-live="polite"></div>` +
       `<div class="actions"><button class="btn" type="button" data-act="pickdone">Готово</button></div></div>`;
     openSheet(h, title, 'pick');
@@ -2898,7 +3054,7 @@ const Core = (() => {
   function openRecipe(off, i, note) {
     const { start, month, week } = weekCtx(off), s = week.slots[i];
     if (!s) return;
-    const dish = BY[s.id], d0 = C.addDays(start, s.d), gone = C.dropped(dish, bansOf(state));
+    const dish = dishOf(s.id), d0 = C.addDays(start, s.d), gone = C.dropped(dish, bansOf(state));
     const days = week.slots.filter(x => x.m === 'B' && x.id === s.id).length;
     const when = s.m === 'B' && days > 1
       ? `${MEAL.B}, ${days} ${C.plural(days, 'раз', 'раза', 'раз')} за неделю`
@@ -2919,7 +3075,7 @@ const Core = (() => {
   let lastDrop = null;
   const slotAt = (off, d, m) => weekCtx(off).week.slots.findIndex(x => x.d === d && x.m === m);
   function dropDish(off, i) {
-    const s = weekCtx(off).week.slots[i], dish = s && BY[s.id];
+    const s = weekCtx(off).week.slots[i], dish = s && dishOf(s.id);
     if (!dish) return;
     const snap = {
       id: dish.id, at: { off, d: s.d, m: s.m }, no: state.no.slice(),
@@ -2928,7 +3084,7 @@ const Core = (() => {
     state.no = C.cleanNo(state.no.concat(dish.ban));
     refitWeeks(); touch(); render();
     // что теперь стоит на этом месте: другое блюдо, то же (прошедший день) или ничего (заменить нечем)
-    const j = slotAt(off, s.d, s.m), next = j >= 0 ? BY[weekCtx(off).week.slots[j].id] : null;
+    const j = slotAt(off, s.d, s.m), next = j >= 0 ? dishOf(weekCtx(off).week.slots[j].id) : null;
     const what = !next ? 'Заменить его здесь нечем: подходящих блюд не осталось.'
       : next === dish ? 'Здесь оно остаётся: прошедшие дни недели не меняются.'
       : `Вместо него здесь теперь ${lower(next.n)}.`;
@@ -3013,7 +3169,7 @@ const Core = (() => {
     else if (a === 'undrop') undropDish(el.dataset.id, Number(el.dataset.w), Number(el.dataset.i));
     else if (a === 'copy') copyList(el);
     else if (a === 'nextlist') { sel.list = 1; if (tab === 'list') render(); else location.hash = '#list'; }
-    else if (a === 'people' || a === 'ws' || a === 'lack') changeSetting(a, el.dataset.v);
+    else if (a === 'people' || a === 'ws' || a === 'lack' || a === 'have') changeSetting(a, el.dataset.v);
     else if (a === 'no') changeSetting(a, el.dataset.v, el.dataset.who === undefined ? -1 : Number(el.dataset.who));
     else if (a === 'ex') changeSetting('no', el.dataset.ex, pickWho);
     else if (a === 'pick') openPick(el.dataset.who === undefined ? -1 : Number(el.dataset.who));
