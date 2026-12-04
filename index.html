@@ -208,6 +208,7 @@ button.mrow { cursor: pointer; }
 .row input:checked ~ .nm, .row input:checked ~ .q { opacity: .45; }
 .row input:checked ~ .nm { text-decoration: line-through; }
 .hint { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.hint a { color: var(--rim); font-weight: 600; text-underline-offset: 3px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
 .copybox { width: 100%; min-height: 240px; margin-top: 10px; padding: 10px; border: 1.5px solid var(--line); border-radius: 8px; background-color: var(--surface); color: var(--ink); font: 400 14px/1.45 var(--f-body); }
 
@@ -1610,6 +1611,8 @@ const Core = (() => {
   const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
   const LS = 'rucak.v1';
   const BASE = 3; // версия базы блюд
+  const VERSION = '1.1'; // версия приложения: меняется вместе с записью в CHANGELOG.md
+  const CHANGELOG = 'https://github.com/akamenskiy/Rucak/blob/main/CHANGELOG.md';
 
   const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
   let state = null, fresh = false, lsOK = false;
@@ -1945,7 +1948,8 @@ const Core = (() => {
       </div><p class="hint">В этот день начинается новое меню. Список покупок на него готов за два дня.</p></fieldset>
       <p class="hint">Ритм готовки: обед и ужин по очереди, каждое блюдо на два дня. В первый день недели готовок две, в остальные по одной.</p>
       <p class="hint">Если поменять ограничения или первый день, меню этой и следующей недели соберётся заново. Купленное останется отмеченным, а список покажет, что докупить.</p>
-      <p class="hint">Продукты и сезоны подобраны под супермаркеты Сербии. ${sync}</p></div>`;
+      <p class="hint">Продукты и сезоны подобраны под супермаркеты Сербии. ${sync}</p>
+      <p class="hint">Версия ${VERSION} · <a href="${CHANGELOG}" target="_blank" rel="noopener">Что нового</a></p></div>`;
   }
   function refreshSettings() {
     const id = document.activeElement && document.activeElement.id, top = sheetBody.scrollTop;
