@@ -110,6 +110,7 @@ button { font-family: inherit; color: inherit; }
 .szn { margin-left: 4px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--rest); white-space: nowrap; }
 .tag { margin-left: 4px; font-style: normal; font-size: 12px; font-weight: 600; color: var(--rim); white-space: nowrap; }
 .pantry { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.gear { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
 .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: grid; gap: 14px; }
 .steps li { counter-increment: step; display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; }
 .steps li::before { content: counter(step); font: 900 30px/.95 var(--f-display); color: var(--rim); }
@@ -467,11 +468,39 @@ const RAW_ING = {
   cimet:      ['корица', 'cimet', 'pantry', 'x', 'other'],
 };
 
+// ───────── Техника и посуда ─────────
+// Что должно быть на кухне, чтобы приготовить блюдо: у блюда это список gear. id: [название, опции]
+// Порядок строк — порядок в рецепте: техника, посуда, утварь. Нож, доска, миска и ложка есть у всех, их не пишем.
+// опции: ask — этого на кухне может не быть, а обойтись без него рецепт не умеет: в настройках можно
+//   отметить, что этого нет, и блюда с ним в меню не попадут;
+//   hide — в рецепте не показываем: плита нужна почти каждому блюду
+const RAW_GEAR = {
+  stove:    ['плита', { hide: 1 }],
+  oven:     ['духовка', { ask: 1 }],
+  blender:  ['блендер', { ask: 1 }],
+  bigpot:   ['большая кастрюля'],
+  pot:      ['кастрюля'],
+  heavypot: ['казан или толстостенная кастрюля'],
+  deeppan:  ['глубокая сковорода или сотейник'],
+  lidpan:   ['сковорода с крышкой'],
+  pan:      ['сковорода'],
+  form:     ['форма для запекания', { ask: 1 }],
+  tray:     ['противень'],
+  foil:     ['фольга'],
+  grater:   ['тёрка'],
+  colander: ['дуршлаг'],
+  masher:   ['толкушка'],
+  puree:    ['блендер или толкушка'],
+  sieve:    ['сито'],
+};
+
 // ───────── Блюда ─────────
 // Количества — на 4 порции (2 едока × 2 дня). k: 2 — блюдо на два дня, 1 — быстрое на один раз.
 // meal: 'B' — завтрак (slow — для выходных). Супы (тег soup) ставятся только на обед.
 // t — всего минут, a — из них у плиты. m — месяцы, когда блюдо уместно. long — только на выходные.
 // sw — что делать, если продукт из рецепта кто-то не ест (см. «Замены в рецептах» ниже).
+// gear — что нужно на кухне (id из RAW_GEAR): только то, без чего по этим шагам не приготовить.
+//   Что рецепт сам разрешает заменить («натереть или мелко нарезать»), сюда не пишем. Проверка: node tests/gear.js
 // tags — что не должно повторяться в одной неделе (первый тег — основа блюда).
 // Что блюдо содержит (мясо, рыбу, молочное…), отдельно не пишем: это следует из видов его продуктов.
 // ───────── Замены в рецептах ─────────
@@ -500,6 +529,7 @@ const RAW_DISH = [
   { id: 'sarma', n: 'Сарма', sub: 'голубцы из квашеной капусты с копчёными рёбрами', sr: 'sarma',
     k: 2, t: 180, a: 40, m: '11-3', long: 1, tags: ['mince', 'kupus'],
     ing: [['kkglavica', 1], ['mleveno', 600], ['pirinac', 100], ['luk', 2], ['dimrebra', 300], ['beliluk', 2], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
+    gear: ['stove', 'bigpot', 'pan'],
     sw: {
       mleveno: BEEF,
       dimrebra: off('без копчёных рёбер', [3, 'между слоями рёбра, чеснок и лавровый лист', 'между слоями чеснок и лавровый лист']),
@@ -517,6 +547,7 @@ const RAW_DISH = [
   { id: 'podvarak', n: 'Подварак с курицей', sub: 'квашеная капуста, запечённая с куриными бёдрами', sr: 'podvarak',
     k: 2, t: 80, a: 25, m: '10-4', tags: ['chicken', 'kupus'],
     ing: [['kkrezani', 1000], ['batak', 1000], ['luk', 2], ['beliluk', 3], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
+    gear: ['stove', 'oven', 'deeppan', 'form'],
     sw: {
       luk: noLuk([0, 'Лук полукольцами обжарить до золотистого, добавить капусту, паприку и перец, тушить 15 минут.', 'Капусту с паприкой и перцем тушить на масле 15 минут.']),
     },
@@ -532,6 +563,7 @@ const RAW_DISH = [
     k: 2, t: 120, a: 25, m: '10-4', long: 1, tags: ['beans', 'soup'],
     prep: 'Замочить фасоль в холодной воде на ночь.',
     ing: [['pasulj', 400], ['dimrebra', 500], ['luk', 2], ['sargarepa', 2], ['beliluk', 4], ['aleva', 1], ['brasno', 1], ['lovor'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot', 'pan'],
     sw: {
       dimrebra: { say: 'без копчёных рёбер',
         own: [[1, ' Положить рёбра.', ' Рёбра варить отдельно, в небольшой кастрюле, те же полтора часа: их кладут в тарелки, {кто} — без них.'], [3, ' Солить в конце: рёбра солёные.', ' Посолить в конце.']],
@@ -552,6 +584,7 @@ const RAW_DISH = [
     k: 2, t: 130, a: 30, m: '9-5', long: 1, tags: ['beans'],
     prep: 'Замочить фасоль в холодной воде на ночь.',
     ing: [['pasulj', 500], ['luk', 5], ['beliluk', 4], ['aleva', 2], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'oven', 'pot', 'deeppan', 'form'],
     sw: {
       hleb: BREAD,
     },
@@ -566,6 +599,7 @@ const RAW_DISH = [
   { id: 'gulas', n: 'Гуляш', sub: 'из говядины, с макаронами', sr: 'juneći gulaš',
     k: 2, t: 150, a: 30, m: '9-5', long: 1, tags: ['beef', 'pasta'],
     ing: [['junetina', 800], ['luk', 4], ['sargarepa', 2], ['pire', 2], ['makarone', 400], ['aleva', 2], ['lovor'], ['biber'], ['ulje']],
+    gear: ['stove', 'bigpot', 'pot', 'colander'],
     steps: [
       'Лук мелко нарезать, его должно быть много. Томить в масле 10–15 минут до прозрачности.',
       'Добавить мясо кубиками по 3 см и обжарить до смены цвета. Снять с огня, вмешать паприку и томатную пасту.',
@@ -577,6 +611,7 @@ const RAW_DISH = [
   { id: 'paprikas', n: 'Куриный паприкаш', sub: 'с картофелем', sr: 'pileći paprikaš',
     k: 2, t: 60, a: 20, m: 'all', tags: ['chicken', 'potato'],
     ing: [['batak', 900], ['krompir', 800], ['luk', 2], ['sargarepa', 2], ['pire', 1], ['persun', 0.5], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Лук и морковь мелко нарезать', 'Морковь мелко нарезать']),
       persun: plate('без петрушки', 3, ', посыпать петрушкой', ''),
@@ -592,6 +627,7 @@ const RAW_DISH = [
   { id: 'musaka_k', n: 'Мусака с картофелем', sub: 'картофель и фарш под яичной заливкой', sr: 'musaka od krompira',
     k: 2, t: 90, a: 30, m: 'all', tags: ['mince', 'potato'],
     ing: [['krompir', 1200], ['mleveno', 500], ['luk', 2], ['jaja', 3], ['mleko', 300], ['kpavlaka', 200], ['biber'], ['ulje']],
+    gear: ['stove', 'oven', 'pan', 'form', 'foil'],
     sw: {
       mleveno: BEEF,
       luk: noLuk([0, 'Лук мелко нарезать и обжарить, добавить фарш и жарить до рассыпчатости.', 'Фарш жарить на масле до рассыпчатости.']),
@@ -607,6 +643,7 @@ const RAW_DISH = [
   { id: 'musaka_p', n: 'Мусака с баклажанами', sub: 'баклажаны, фарш и помидоры под сыром', sr: 'musaka od patlidžana',
     k: 2, t: 90, a: 40, m: '7-10', tags: ['mince', 'eggplant'],
     ing: [['patlidzan', 3], ['mleveno', 500], ['paradajz', 500], ['luk', 2], ['beliluk', 2], ['jaja', 2], ['kpavlaka', 200], ['kackavalj', 100], ['biber'], ['ulje']],
+    gear: ['stove', 'oven', 'pan', 'form', 'tray', 'grater'],
     sw: {
       mleveno: BEEF,
       luk: noLuk([1, 'Лук обжарить, добавить фарш, затем чеснок и нарезанные помидоры.', 'Фарш обжарить, добавить чеснок и нарезанные помидоры.']),
@@ -623,6 +660,7 @@ const RAW_DISH = [
   { id: 'punjene', n: 'Фаршированные перцы', sub: 'с фаршем и рисом, в томатном соусе', sr: 'punjene paprike',
     k: 2, t: 90, a: 30, m: '7-10', tags: ['mince', 'pepper'],
     ing: [['paprika', 10], ['mleveno', 600], ['pirinac', 120], ['luk', 2], ['pasirani', 500], ['persun', 0.5], ['aleva', 1], ['biber'], ['ulje']],
+    gear: ['stove', 'bigpot', 'pan'],
     sw: {
       mleveno: BEEF,
       luk: noLuk([0, 'Лук мелко нарезать и обжарить, добавить фарш, через 5 минут рис', 'Фарш обжарить на масле 5 минут, добавить рис']),
@@ -639,6 +677,7 @@ const RAW_DISH = [
   { id: 'djuvec', n: 'Джувеч', sub: 'рис со свининой и овощами из духовки', sr: 'đuveč',
     k: 2, t: 80, a: 30, m: '7-10', tags: ['pork', 'rice', 'pepper'],
     ing: [['svinjetina', 600], ['pirinac', 250], ['paprika', 3], ['paradajz', 500], ['luk', 2], ['tikvica', 1], ['sargarepa', 1], ['aleva', 1], ['biber'], ['ulje']],
+    gear: ['stove', 'oven', 'deeppan', 'form'],
     sw: {
       svinjetina: { to: 'pilfile', as: 'куриное филе вместо свинины', fix: [[0, 'Свинину кубиками обжарить до корочки.', 'Курицу кубиками обжарить до корочки.']] },
       luk: noLuk([0, 'Добавить лук, морковь и перец', 'Добавить морковь и перец']),
@@ -654,6 +693,7 @@ const RAW_DISH = [
   { id: 'boranija', n: 'Борания', sub: 'тушёная стручковая фасоль с картофелем', sr: 'boranija',
     k: 2, t: 50, a: 15, m: '5-10', tags: ['greenbeans'],
     ing: [['boranija', 800], ['krompir', 600], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 1], ['persun', 0.5], ['kpavlaka', 200], ['aleva', 1], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Лук и морковь обжарить', 'Морковь обжарить']),
       persun: plate('без петрушки', 3, 'Посыпать петрушкой. ', ''),
@@ -671,6 +711,7 @@ const RAW_DISH = [
   { id: 'socivo', n: 'Чорба из чечевицы', sub: 'густой суп из красной чечевицы с томатами', sr: 'čorba od sočiva',
     k: 2, t: 35, a: 15, m: 'all', tags: ['lentil', 'soup'],
     ing: [['socivo', 350], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 1], ['limun', 1], ['kumin', 0.5], ['aleva', 1], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Лук и морковь мелко нарезать', 'Морковь мелко нарезать']),
       limun: plate('без лимона', 3, 'В тарелку выжать лимон.', ''),
@@ -687,6 +728,7 @@ const RAW_DISH = [
   { id: 'leblebije', n: 'Нут с блитвой', sub: 'в томатном соусе, с рисом', sr: 'leblebije sa blitvom',
     k: 2, t: 35, a: 15, m: 'all', tags: ['chickpea'],
     ing: [['leblebije', 3], ['blitva', 500], ['luk', 2], ['beliluk', 4], ['pelat', 1], ['limun', 1], ['pirinac', 300], ['aleva', 1], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan'],
     sw: {
       luk: noLuk([1, 'Лук обжарить до мягкости, добавить чеснок и паприку, через минуту томаты.', 'В разогретом масле минуту прогреть чеснок с паприкой, добавить томаты.']),
       limun: off('без лимона', [3, ' Посолить, выжать лимон.', ' Посолить.']),
@@ -702,6 +744,7 @@ const RAW_DISH = [
   { id: 'cili', n: 'Чили из красной фасоли', sub: 'с кукурузой и рисом', sr: '',
     k: 2, t: 35, a: 15, m: 'all', tags: ['beans', 'rice'],
     ing: [['crvpasulj', 3], ['kukuruz', 1], ['pelat', 2], ['luk', 2], ['beliluk', 3], ['pirinac', 300], ['kumin', 0.5], ['aleva', 1], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan'],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости, добавить чеснок, паприку и зиру, прогреть минуту.', 'В разогретом масле минуту прогреть чеснок, паприку и зиру.']),
     },
@@ -715,6 +758,7 @@ const RAW_DISH = [
   { id: 'plov', n: 'Плов', sub: 'со свининой и морковью', sr: '',
     k: 2, t: 75, a: 30, m: 'all', tags: ['pork', 'rice'],
     ing: [['svinjetina', 700], ['pirinac', 400], ['sargarepa', 4], ['luk', 3], ['beliluk', 8], ['kumin', 1], ['biber'], ['ulje']],
+    gear: ['stove', 'heavypot'],
     sw: {
       svinjetina: { to: 'pilfile', as: 'куриное филе вместо свинины', fix: [[0, 'Обжарить свинину кубиками до корочки.', 'Обжарить курицу кубиками до корочки.']] },
       luk: noLuk([1, 'Добавить лук полукольцами, через 5 минут морковь соломкой. Жарить 10 минут.', 'Добавить морковь соломкой и жарить 10 минут.']),
@@ -730,6 +774,7 @@ const RAW_DISH = [
   { id: 'borsc', n: 'Борщ', sub: 'с говядиной и сметаной', sr: '',
     k: 2, t: 120, a: 35, m: '9-4', long: 1, tags: ['beetsoup', 'soup'],
     ing: [['junetina', 600], ['cvekla', 400], ['kupus', 400], ['krompir', 400], ['sargarepa', 1], ['luk', 1], ['beliluk', 3], ['pire', 2], ['kpavlaka', 200], ['sirce', 1], ['lovor'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot', 'pan', 'grater'],
     sw: {
       luk: noLuk([1, 'Свёклу и морковь натереть, лук нарезать. Обжарить лук с морковью, добавить свёклу', 'Свёклу и морковь натереть. Обжарить морковь, добавить свёклу']),
       kpavlaka: plate('без сметаны', 3, ' Подавать со сметаной.', ''),
@@ -746,6 +791,7 @@ const RAW_DISH = [
   { id: 'cufte', n: 'Тефтели в томате', sub: 'с картофельным пюре', sr: 'ćufte u paradajz sosu',
     k: 2, t: 60, a: 35, m: 'all', tags: ['mince', 'potato'],
     ing: [['mleveno', 700], ['krompir', 1200], ['luk', 1], ['beliluk', 3], ['jaja', 1], ['mleko', 150], ['puter', 50], ['pelat', 2], ['prezle', 4], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan', 'grater', 'masher'],
     sw: {
       mleveno: BEEF,
       luk: noLuk([0, 'смешать с тёртой луковицей, яйцом', 'смешать с яйцом']),
@@ -761,6 +807,7 @@ const RAW_DISH = [
   { id: 'bolonjeze', n: 'Болоньезе', sub: 'мясной соус на два дня, спагетти каждый день свежие', sr: '',
     k: 2, t: 50, a: 20, m: 'all', tags: ['mince', 'pasta'],
     ing: [['mleveno', 600], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 2], ['spagete', 500], ['parmezan', 80], ['origano'], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan', 'grater', 'colander'],
     sw: {
       mleveno: BEEF,
       luk: noLuk([0, 'Лук и морковь мелко нарезать', 'Морковь мелко нарезать']),
@@ -776,6 +823,7 @@ const RAW_DISH = [
   { id: 'kupus_sv', n: 'Капуста со свининой', sub: 'тушёная свежая капуста с мясом', sr: 'kupus sa mesom',
     k: 2, t: 90, a: 25, m: '9-6', tags: ['pork', 'kupus'],
     ing: [['kupus', 1500], ['svinjetina', 700], ['luk', 2], ['sargarepa', 2], ['pire', 2], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Добавить лук и морковь, жарить 5 минут.', 'Добавить морковь, жарить 5 минут.']),
       hleb: BREAD,
@@ -790,6 +838,7 @@ const RAW_DISH = [
   { id: 'briam', n: 'Овощи из духовки', sub: 'баклажаны, кабачки, перец и картофель с белым сыром', sr: '',
     k: 2, t: 75, a: 25, m: '7-10', tags: ['vegbake', 'eggplant', 'pepper'],
     ing: [['patlidzan', 2], ['tikvica', 2], ['paprika', 3], ['krompir', 600], ['paradajz', 600], ['luk', 2], ['beliluk', 4], ['belisir', 300], ['origano'], ['ulje'], ['hleb']],
+    gear: ['oven', 'tray'],
     sw: {
       luk: noLuk(),
       belisir: plate('без белого сыра', 3, 'Подавать с белым сыром.', ''),
@@ -806,6 +855,7 @@ const RAW_DISH = [
   { id: 'bundeva', n: 'Тыквенный суп', sub: 'суп-пюре с гренками и белым сыром', sr: 'krem čorba od bundeve',
     k: 2, t: 45, a: 20, m: '9-1', tags: ['pumpkin', 'soup'],
     ing: [['bundeva', 1200], ['krompir', 300], ['luk', 2], ['sargarepa', 2], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 200], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'blender', 'bigpot', 'pan'],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости. Добавить тыкву', 'В кастрюле разогреть масло. Добавить тыкву']),
       pavlakakuv: off('без сливок', [2, ', влить сливки и прогреть', '']),
@@ -823,6 +873,7 @@ const RAW_DISH = [
   { id: 'zeljanica', n: 'Пита со шпинатом', sub: 'слоёный пирог с зеленью и белым сыром', sr: 'zeljanica',
     k: 2, t: 70, a: 25, m: 'all', tags: ['pie', 'greens'],
     ing: [['kore', 500], ['blitva', 500], ['belisir', 400], ['jaja', 4], ['jogurt', 700], ['ulje']],
+    gear: ['oven', 'form'],
     steps: [
       'Шпинат или блитву нарезать (замороженный разморозить и отжать). Смешать с раскрошенным сыром, тремя яйцами и половиной стакана йогурта.',
       'Форму смазать маслом. Класть коры по две: сбрызнуть маслом, размазать немного начинки, сверху следующие две. Последний слой — коры.',
@@ -834,6 +885,7 @@ const RAW_DISH = [
   { id: 'krompir_pap', n: 'Картофельный паприкаш', sub: 'постный, с горошком', sr: 'krompir paprikaš',
     k: 2, t: 45, a: 15, m: 'all', tags: ['potato', 'peas'],
     ing: [['krompir', 1200], ['luk', 2], ['sargarepa', 2], ['beliluk', 2], ['persun', 0.5], ['pire', 1], ['grasak', 300], ['aleva', 2], ['lovor'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Лук мелко нарезать и обжарить до золотистого, добавить морковь.', 'Морковь мелко нарезать и обжарить 3 минуты.']),
       persun: plate('без петрушки', 3, 'Посыпать петрушкой.', ''),
@@ -850,6 +902,7 @@ const RAW_DISH = [
   { id: 'karfiol', n: 'Макароны с цветной капустой', sub: 'запечённые под сырным соусом', sr: '',
     k: 2, t: 55, a: 25, m: '9-12', tags: ['pastabake', 'pasta', 'cauli'],
     ing: [['karfiol', 800], ['makarone', 400], ['mleko', 600], ['puter', 50], ['kackavalj', 250], ['brasno', 2], ['biber']],
+    gear: ['stove', 'oven', 'pot', 'form', 'grater', 'colander'],
     steps: [
       'Цветную капусту разобрать на соцветия. Макароны варить на 2 минуты меньше, чем указано на пачке, за 5 минут до конца добавить к ним капусту. Откинуть.',
       'Растопить масло, вмешать муку, понемногу влить молоко, помешивая. Варить до загустения. Вмешать две трети тёртого сыра, соль и перец.',
@@ -861,6 +914,7 @@ const RAW_DISH = [
   { id: 'makarone_sir', n: 'Макароны с сыром', sub: 'запеканка с белым сыром и яйцами', sr: 'makarone sa sirom',
     k: 2, t: 50, a: 15, m: 'all', tags: ['pastabake', 'pasta'],
     ing: [['makarone', 500], ['belisir', 400], ['jaja', 4], ['kpavlaka', 400], ['mleko', 200], ['puter', 30]],
+    gear: ['stove', 'oven', 'pot', 'form', 'colander'],
     steps: [
       'Макароны отварить на 2 минуты меньше, чем указано на пачке. Откинуть, вмешать сливочное масло.',
       'Сыр раскрошить, смешать с яйцами, сметаной и молоком. Соединить с макаронами.',
@@ -871,6 +925,7 @@ const RAW_DISH = [
   { id: 'grasak', n: 'Горошек с индейкой', sub: 'тушёный, с картофелем и морковью', sr: 'grašak sa mesom',
     k: 2, t: 45, a: 20, m: 'all', tags: ['turkey', 'peas'],
     ing: [['curfile', 700], ['krompir', 400], ['luk', 2], ['sargarepa', 2], ['persun', 0.5], ['grasak', 800], ['brasno', 1], ['aleva', 0.5], ['biber'], ['ulje']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Добавить лук и морковь, жарить 5 минут.', 'Добавить морковь, жарить 5 минут.']),
       persun: off('без петрушки', [2, ', добавить петрушку', '']),
@@ -885,6 +940,7 @@ const RAW_DISH = [
   { id: 'bataci', n: 'Курица с картофелем', sub: 'запечённые на одном противне, с капустным салатом', sr: 'bataci sa krompirom',
     k: 2, t: 70, a: 15, m: 'all', tags: ['chicken', 'potato'],
     ing: [['batak', 1200], ['krompir', 1200], ['kupus', 500], ['luk', 2], ['beliluk', 6], ['aleva', 1], ['sirce', 1], ['biber'], ['ulje']],
+    gear: ['oven', 'tray'],
     sw: {
       batak: { say: 'вместо курицы белый сыр', give: ['belisir', 400],
         own: [[1, 'Курицу натереть', 'Картофель без курицы на оба дня ({кто}) переложить в отдельную форму и запекать рядом. Курицу натереть'], [3, '{Кто} — к картофелю и салату белый сыр, 100 г на порцию.']] },
@@ -901,6 +957,7 @@ const RAW_DISH = [
   { id: 'kari', n: 'Куриное карри', sub: 'на кокосовом молоке, с рисом', sr: '',
     k: 2, t: 40, a: 20, m: 'all', tags: ['chicken', 'rice'],
     ing: [['pilfile', 700], ['luk', 2], ['beliluk', 3], ['pirinac', 350], ['pelat', 1], ['kokos', 1], ['kari', 2], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan'],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости, добавить чеснок и карри, прогреть минуту.', 'В разогретом масле минуту прогреть чеснок и карри.']),
     },
@@ -916,6 +973,7 @@ const RAW_DISH = [
   { id: 'pilsupa', n: 'Куриный суп', sub: 'с лапшой и кореньями', sr: 'pileća supa sa rezancima',
     k: 2, t: 60, a: 15, m: 'all', tags: ['noodlesoup', 'soup'],
     ing: [['batak', 600], ['zelen', 1], ['luk', 1], ['persun', 0.5], ['rezanci', 120], ['lovor'], ['biber']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([1, 'Добавить целую луковицу, коренья из набора', 'Добавить коренья из набора'], [2, ', лук выбросить', '']),
       persun: plate('без петрушки', 3, ' Посыпать петрушкой.', ''),
@@ -931,6 +989,7 @@ const RAW_DISH = [
   { id: 'frikadelki', n: 'Суп с фрикадельками', sub: 'с картофелем и рисом', sr: '',
     k: 2, t: 40, a: 20, m: 'all', tags: ['meatballsoup', 'soup'],
     ing: [['mleveno', 400], ['krompir', 400], ['sargarepa', 2], ['luk', 1], ['persun', 0.5], ['pirinac', 60], ['lovor'], ['biber'], ['ulje']],
+    gear: ['stove', 'bigpot'],
     sw: {
       // говяжий фарш годится всем — меняем его; иначе тому, кто не ест мясо, суп отливаем до фрикаделек
       mleveno: [BEEF, { say: 'суп без фрикаделек', own: [[2, 'Мокрыми руками', 'Сначала отлить в маленькую кастрюлю суп без мяса на оба дня ({кто}) и варить его рядом ещё 10–12 минут. Мокрыми руками']] }],
@@ -948,6 +1007,7 @@ const RAW_DISH = [
   { id: 'sci', n: 'Щи', sub: 'из свежей капусты со свининой', sr: '',
     k: 2, t: 75, a: 20, m: 'all', tags: ['kupus', 'soup'],
     ing: [['svinjetina', 500], ['kupus', 600], ['krompir', 400], ['sargarepa', 1], ['luk', 1], ['kpavlaka', 200], ['pire', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot', 'pan'],
     sw: {
       luk: noLuk([1, 'Лук и морковь обжарить, вмешать томатную пасту.', 'Морковь обжарить, вмешать томатную пасту.']),
       kpavlaka: plate('без сметаны', 3, ' Подавать со сметаной.', ''),
@@ -964,6 +1024,7 @@ const RAW_DISH = [
   { id: 'gljive', n: 'Грибной суп', sub: 'из шампиньонов, с картофелем и лапшой', sr: 'čorba od pečuraka',
     k: 2, t: 40, a: 20, m: 'all', tags: ['mushroom', 'soup'],
     ing: [['sampinjoni', 500], ['krompir', 500], ['sargarepa', 1], ['luk', 1], ['persun', 0.5], ['pavlakakuv', 200], ['puter', 30], ['rezanci', 80], ['lovor'], ['biber']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Добавить лук и морковь, жарить ещё 5 минут.', 'Добавить морковь, жарить ещё 5 минут.']),
       pavlakakuv: off('без сливок', [2, 'через 3 минуты влить сливки и снять с огня', 'через 3 минуты снять с огня']),
@@ -981,6 +1042,7 @@ const RAW_DISH = [
   { id: 'minestrone', n: 'Минестроне', sub: 'овощной суп с фасолью и макаронами', sr: '',
     k: 2, t: 40, a: 20, m: 'all', tags: ['minestrone', 'soup'],
     ing: [['krompir', 300], ['kupus', 300], ['sargarepa', 2], ['luk', 1], ['beliluk', 2], ['parmezan', 50], ['makarone', 150], ['crvpasulj', 1], ['pelat', 1], ['origano'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot', 'grater'],
     sw: {
       luk: noLuk([0, 'Лук, морковь и чеснок мелко нарезать', 'Морковь и чеснок мелко нарезать']),
       parmezan: plate('без сыра', 3, ' и тёртым сыром', ''),
@@ -997,6 +1059,7 @@ const RAW_DISH = [
   { id: 'ribcorba', n: 'Рыбная чорба', sub: 'из хека, с картофелем и томатами', sr: 'riblja čorba',
     k: 2, t: 40, a: 20, m: 'all', tags: ['fishsoup', 'soup'],
     ing: [['oslic', 600], ['krompir', 500], ['sargarepa', 2], ['luk', 1], ['beliluk', 2], ['persun', 0.5], ['limun', 1], ['pelat', 1], ['aleva', 1], ['lovor'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       oslic: { say: 'чорба без рыбы', own: [[2, 'Положить рыбу крупными кусками', 'Сначала отлить в маленькую кастрюлю чорбу без рыбы на оба дня ({кто}) и варить её рядом ещё 8–10 минут. В большую кастрюлю положить рыбу крупными кусками']] },
       luk: noLuk([0, 'Лук и морковь обжарить 5 минут', 'Морковь обжарить 5 минут']),
@@ -1015,6 +1078,7 @@ const RAW_DISH = [
   { id: 'karfiolsup', n: 'Суп из цветной капусты', sub: 'суп-пюре с сыром', sr: '',
     k: 2, t: 35, a: 15, m: '9-12', tags: ['cauli', 'soup'],
     ing: [['karfiol', 1000], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['kackavalj', 100], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'blender', 'bigpot', 'grater'],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости. Добавить капусту', 'В кастрюле разогреть масло. Добавить капусту']),
       pavlakakuv: off('без сливок', [2, ', влить сливки и прогреть', '']),
@@ -1047,6 +1111,7 @@ const RAW_DISH = [
   { id: 'tikvsup', n: 'Суп из кабачков', sub: 'суп-пюре с белым сыром', sr: '',
     k: 2, t: 30, a: 15, m: '5-10', tags: ['zucchini', 'soup'],
     ing: [['tikvica', 4], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'blender', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости. Добавить кабачки', 'В кастрюле разогреть масло. Добавить кабачки']),
       pavlakakuv: off('без сливок', [2, ', влить сливки и прогреть', '']),
@@ -1064,6 +1129,7 @@ const RAW_DISH = [
   { id: 'krompsup', n: 'Картофельный суп', sub: 'с беконом и сливками', sr: 'krompir čorba',
     k: 2, t: 40, a: 15, m: 'all', tags: ['potato', 'soup'],
     ing: [['krompir', 900], ['sargarepa', 2], ['luk', 1], ['persun', 0.5], ['slanina', 150], ['pavlakakuv', 200], ['brasno', 1], ['lovor'], ['biber']],
+    gear: ['stove', 'bigpot'],
     sw: {
       slanina: { say: 'без бекона', give: ['ulje'],
         own: [[0, 'Бекон нарезать кубиками и вытопить в кастрюле до румяности.', 'Бекон нарезать кубиками и вытопить до румяности на отдельной сковороде: его кладут в тарелки, {кто} — без него. В кастрюле разогреть две ложки растительного масла.']],
@@ -1083,6 +1149,7 @@ const RAW_DISH = [
   { id: 'paradajzcorba', n: 'Томатная чорба', sub: 'с рисом и сметаной', sr: 'paradajz čorba',
     k: 2, t: 30, a: 10, m: 'all', tags: ['tomatosoup', 'soup'],
     ing: [['luk', 1], ['sargarepa', 1], ['kpavlaka', 200], ['pirinac', 80], ['pasirani', 700], ['brasno', 1], ['secer'], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Лук и морковь мелко нарезать', 'Морковь мелко нарезать']),
       kpavlaka: plate('без сметаны', 3, ' Подавать со сметаной.', ''),
@@ -1100,6 +1167,7 @@ const RAW_DISH = [
   { id: 'prazsup', n: 'Суп из лука-порея', sub: 'с картофелем и сливками', sr: 'čorba od praziluka',
     k: 2, t: 35, a: 15, m: '9-3', tags: ['leek', 'soup'],
     ing: [['praziluk', 3], ['krompir', 600], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['puter', 30], ['biber'], ['hleb']],
+    gear: ['stove', 'bigpot', 'puree'],
     sw: {
       luk: noLuk([1, 'томить порей с луком и чесноком', 'томить порей с чесноком']),
       pavlakakuv: off('без сливок', [3, ', влить сливки и прогреть', '']),
@@ -1117,6 +1185,7 @@ const RAW_DISH = [
   { id: 'zelsci', n: 'Зелёные щи', sub: 'суп из шпината с яйцом и сметаной', sr: '',
     k: 2, t: 35, a: 15, m: '3-5', tags: ['spinach', 'soup'],
     ing: [['spanac', 500], ['krompir', 500], ['sargarepa', 1], ['luk', 1], ['limun', 1], ['jaja', 4], ['kpavlaka', 200], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot', 'pot'],
     sw: {
       luk: noLuk([1, 'Лук и морковь обжарить 5 минут в кастрюле.', 'Морковь обжарить 5 минут в кастрюле.']),
       limun: off('без лимона', [2, ', выжать половину лимона', '']),
@@ -1134,6 +1203,7 @@ const RAW_DISH = [
   { id: 'okroska', n: 'Окрошка', sub: 'на кефире, с редисом, огурцом и ветчиной', sr: '',
     k: 2, t: 30, a: 30, m: '5-6', tags: ['okroshka', 'soup'],
     ing: [['krompir', 500], ['krastavac', 3], ['mladiluk', 1], ['rotkvice', 2], ['mirodjija', 1], ['sunka', 250], ['jaja', 4], ['kefir', 1500], ['kpavlaka', 200], ['hleb']],
+    gear: ['stove', 'pot'],
     sw: {
       sunka: { say: 'без ветчины',
         own: [[1, ' Ветчину нарезать так же.', ' Ветчину нарезать так же, но держать отдельно: её кладут в тарелки, {кто} — без неё.']],
@@ -1154,6 +1224,7 @@ const RAW_DISH = [
   { id: 'prazpita', n: 'Пита с пореем', sub: 'слоёный пирог с луком-пореем и белым сыром', sr: 'pita sa prazilukom',
     k: 2, t: 70, a: 25, m: '9-3', tags: ['pie', 'leek'],
     ing: [['praziluk', 4], ['jaja', 3], ['jogurt', 700], ['belisir', 300], ['kore', 500], ['biber'], ['ulje']],
+    gear: ['stove', 'oven', 'pan', 'form'],
     steps: [
       'Порей разрезать вдоль, промыть и нарезать полукольцами. Томить в масле 10 минут до мягкости, посолить, остудить.',
       'Смешать порей с раскрошенным сыром, двумя яйцами и половиной стакана йогурта. Поперчить.',
@@ -1165,6 +1236,7 @@ const RAW_DISH = [
   { id: 'kelj', n: 'Кель с говядиной', sub: 'тушёная савойская капуста с мясом и картофелем', sr: 'kelj sa mesom',
     k: 2, t: 100, a: 25, m: '10-3', tags: ['beef', 'kupus'],
     ing: [['junetina', 600], ['kelj', 1000], ['krompir', 500], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pire', 1], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Добавить лук и морковь, жарить 5 минут.', 'Добавить морковь, жарить 5 минут.']),
       hleb: BREAD,
@@ -1180,6 +1252,7 @@ const RAW_DISH = [
   { id: 'vinegret', n: 'Винегрет с фасолью', sub: 'свёкла, картофель, квашеная капуста и солёные огурцы', sr: '',
     k: 2, t: 60, a: 20, m: '10-4', tags: ['vinegret', 'beans'],
     ing: [['cvekla', 600], ['krompir', 500], ['sargarepa', 2], ['luk', 1], ['kkrezani', 300], ['crvpasulj', 2], ['kiselikrast'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([2, ', отжатую капусту, мелко нарезанный лук и промытую фасоль', ', отжатую капусту и промытую фасоль']),
       hleb: BREAD,
@@ -1195,6 +1268,7 @@ const RAW_DISH = [
   { id: 'bundkari', n: 'Карри из тыквы с нутом', sub: 'на кокосовом молоке, с рисом', sr: '',
     k: 2, t: 40, a: 20, m: '9-1', tags: ['pumpkin', 'chickpea', 'rice'],
     ing: [['bundeva', 800], ['luk', 2], ['beliluk', 3], ['pirinac', 350], ['leblebije', 2], ['pelat', 1], ['kokos', 1], ['kari', 2], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan'],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости, добавить чеснок и карри, прогреть минуту.', 'В разогретом масле минуту прогреть чеснок и карри.']),
     },
@@ -1209,6 +1283,7 @@ const RAW_DISH = [
   { id: 'mladkupus', n: 'Молодая капуста с курицей', sub: 'тушёная, с укропом', sr: 'mladi kupus sa piletinom',
     k: 2, t: 55, a: 20, m: '5-6', tags: ['chicken', 'kupus'],
     ing: [['batak', 900], ['mladikupus', 1200], ['luk', 2], ['sargarepa', 2], ['mirodjija', 1], ['pire', 1], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'bigpot'],
     sw: {
       luk: noLuk([0, 'Добавить лук и морковь, жарить 5 минут.', 'Добавить морковь, жарить 5 минут.']),
       mirodjija: plate('без укропа', 3, 'Посыпать укропом.', ''),
@@ -1226,6 +1301,7 @@ const RAW_DISH = [
   { id: 'heljda', n: 'Гречка с грибами', sub: 'с жареным луком и сметаной', sr: '',
     k: 1, t: 30, a: 15, m: 'all', tags: ['buckwheat', 'mushroom'],
     ing: [['heljda', 320], ['sampinjoni', 500], ['luk', 2], ['persun', 0.5], ['puter', 40], ['kpavlaka', 200], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'pan'],
     sw: {
       luk: noLuk([1, 'Лук полукольцами обжарить до золотистого. Добавить грибы пластинами и жарить на сильном огне до румяности.', 'Грибы пластинами жарить на сильном огне до румяности.']),
       persun: plate('без петрушки', 2, ' Посыпать петрушкой.', ''),
@@ -1241,6 +1317,7 @@ const RAW_DISH = [
   { id: 'pasta_gljive', n: 'Паста с грибами', sub: 'в сливочном соусе', sr: '',
     k: 1, t: 25, a: 20, m: 'all', tags: ['pasta', 'mushroom'],
     ing: [['makarone', 400], ['sampinjoni', 500], ['luk', 1], ['beliluk', 3], ['persun', 0.5], ['pavlakakuv', 400], ['parmezan', 60], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan', 'grater', 'colander'],
     sw: {
       luk: noLuk([1, 'Добавить лук и чеснок, через 3 минуты влить сливки.', 'Добавить чеснок, через минуту влить сливки.']),
       parmezan: plate('без сыра', 3, 'Посыпать тёртым сыром. ', ''),
@@ -1256,6 +1333,7 @@ const RAW_DISH = [
   { id: 'sataras', n: 'Сатараш с яйцом', sub: 'тушёные перцы и помидоры', sr: 'sataraš',
     k: 1, t: 30, a: 15, m: '7-10', tags: ['eggs', 'pepper'],
     ing: [['paprika', 6], ['paradajz', 600], ['luk', 2], ['jaja', 6], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'lidpan'],
     sw: {
       luk: noLuk([0, 'Лук полукольцами обжарить до мягкости. Добавить перец полосками, тушить 10 минут.', 'Перец полосками тушить в масле 10 минут.']),
       belisir: plate('без белого сыра', 3, 'Подавать с белым сыром.', ''),
@@ -1271,6 +1349,7 @@ const RAW_DISH = [
   { id: 'tikvice', n: 'Оладьи из кабачков', sub: 'с чесночной сметаной', sr: 'uštipci od tikvica',
     k: 1, t: 30, a: 30, m: '5-9', tags: ['fritters', 'zucchini'],
     ing: [['tikvica', 4], ['beliluk', 2], ['persun', 0.5], ['jaja', 2], ['belisir', 150], ['kpavlaka', 200], ['brasno', 5], ['ulje']],
+    gear: ['stove', 'pan', 'grater'],
     sw: {
       kpavlaka: plate('без чесночной сметаны', 3, 'Сметану смешать с тёртым чесноком, это соус.', ''),
       persun: off('без петрушки', [1, ', раскрошенным сыром и петрушкой', ' и раскрошенным сыром']),
@@ -1285,6 +1364,7 @@ const RAW_DISH = [
   { id: 'fritata', n: 'Фриттата со шпинатом', sub: 'с картофелем и белым сыром', sr: '',
     k: 1, t: 25, a: 15, m: 'all', tags: ['eggs', 'greens'],
     ing: [['jaja', 8], ['krompir', 400], ['blitva', 300], ['luk', 1], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
+    gear: ['stove', 'lidpan'],
     sw: {
       luk: noLuk([0, 'обжарить с луком до мягкости', 'обжарить до мягкости']),
       belisir: off('без сыра', [2, ', сверху раскрошить сыр', '']),
@@ -1299,6 +1379,7 @@ const RAW_DISH = [
   { id: 'kacamak', n: 'Качамак', sub: 'кукурузная каша с белым сыром и каймаком', sr: 'kačamak',
     k: 1, t: 20, a: 20, m: '10-4', tags: ['polenta'],
     ing: [['palenta', 300], ['belisir', 250], ['kajmak', 150], ['puter', 30], ['jogurt', 800]],
+    gear: ['stove', 'pot'],
     sw: {
       jogurt: plate('без йогурта', 2, ' К качамаку подают йогурт.', ''),
     },
@@ -1312,6 +1393,7 @@ const RAW_DISH = [
     k: 1, t: 35, a: 20, m: 'all', tags: ['fish'],
     prep: 'Переложить хек из морозилки в холодильник.',
     ing: [['oslic', 800], ['krompir', 800], ['blitva', 500], ['beliluk', 4], ['limun', 1], ['brasno', 2], ['ulje']],
+    gear: ['stove', 'pot', 'pan', 'colander'],
     sw: {
       oslic: { say: 'вместо рыбы яичница', give: ['jaja', 8], own: [[2, '{Кто} — вместо рыбы яичница, два яйца на порцию: пожарить на отдельной сковороде, 3–4 минуты.']] },
       limun: plate('без лимона', 2, ' Подавать с лимоном.', ''),
@@ -1325,6 +1407,7 @@ const RAW_DISH = [
   { id: 'pastrmka', n: 'Форель из духовки', sub: 'с картофелем и лимоном', sr: 'pastrmka',
     k: 1, t: 40, a: 15, m: 'all', tags: ['fish'],
     ing: [['pastrmka', 4], ['krompir', 800], ['limun', 1], ['beliluk', 4], ['persun', 0.5], ['biber'], ['ulje']],
+    gear: ['oven', 'tray'],
     sw: {
       pastrmka: { say: 'вместо рыбы яичница', give: ['jaja', 8],
         own: [[2, 'Сдвинуть картофель, положить рыбу', 'Картофель без рыбы ({кто}) переложить в отдельную форму и запекать рядом. Остальной сдвинуть, положить рыбу'], [2, '{Кто} — вместо рыбы яичница, два яйца на порцию: пожарить перед подачей, 3–4 минуты.']] },
@@ -1338,6 +1421,7 @@ const RAW_DISH = [
   { id: 'skusa', n: 'Скумбрия из духовки', sub: 'с луком и лимоном, с рисом', sr: 'skuša',
     k: 1, t: 40, a: 15, m: 'all', tags: ['fish'],
     ing: [['skusa', 1200], ['luk', 2], ['limun', 1], ['persun', 0.5], ['pirinac', 300], ['biber'], ['ulje']],
+    gear: ['stove', 'oven', 'pot', 'tray'],
     sw: {
       skusa: { say: 'вместо рыбы яичница', give: ['jaja', 8], own: [[2, '{Кто} — вместо рыбы яичница, два яйца на порцию: пожарить перед подачей, 3–4 минуты.']] },
       luk: noLuk([0, 'Лук кольцами выложить на противень, сверху рыбу и ломтики лимона.', 'Рыбу выложить на противень, сверху ломтики лимона.']),
@@ -1352,6 +1436,7 @@ const RAW_DISH = [
   { id: 'pasta_tuna', n: 'Паста с тунцом', sub: 'с томатами и маслинами', sr: '',
     k: 1, t: 20, a: 15, m: 'all', tags: ['fish', 'pasta'],
     ing: [['spagete', 400], ['tuna', 2], ['pelat', 1], ['luk', 1], ['beliluk', 3], ['masline', 100], ['persun', 0.5], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan', 'colander'],
     sw: {
       tuna: { say: 'паста без тунца',
         own: [[2, 'Добавить тунец без жидкости, прогреть 2 минуты.', 'Соус без тунца ({кто}) переложить в отдельную миску. В остальной добавить тунец без жидкости, прогреть 2 минуты.'],
@@ -1370,6 +1455,7 @@ const RAW_DISH = [
   { id: 'pil_gljive', n: 'Курица с грибами', sub: 'в сливочном соусе, с рисом', sr: '',
     k: 1, t: 30, a: 25, m: 'all', tags: ['chicken', 'mushroom'],
     ing: [['pilfile', 600], ['sampinjoni', 300], ['luk', 1], ['persun', 0.5], ['pavlakakuv', 400], ['pirinac', 300], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan'],
     sw: {
       luk: noLuk([2, 'обжарить лук и грибы', 'обжарить грибы']),
       persun: plate('без петрушки', 3, 'Посыпать петрушкой.', ''),
@@ -1384,6 +1470,7 @@ const RAW_DISH = [
   { id: 'pil_vok', n: 'Курица с капустой', sub: 'с морковью и соевым соусом, с рисом', sr: '',
     k: 1, t: 25, a: 25, m: 'all', tags: ['chicken', 'kupus'],
     ing: [['pilfile', 600], ['kupus', 500], ['sargarepa', 2], ['luk', 1], ['beliluk', 3], ['pirinac', 300], ['soja', 4], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan'],
     sw: {
       luk: noLuk([2, 'Обжарить лук полукольцами, морковь соломкой', 'Обжарить морковь соломкой']),
     },
@@ -1397,6 +1484,7 @@ const RAW_DISH = [
   { id: 'pljeskavice', n: 'Плескавицы', sub: 'с капустным салатом, айваром и каймаком', sr: 'pljeskavice',
     k: 1, t: 25, a: 20, m: 'all', tags: ['mince'],
     ing: [['pljeskavice', 4], ['kupus', 600], ['luk', 1], ['kajmak', 100], ['ajvar'], ['lepinje', 4], ['sirce', 1], ['ulje']],
+    gear: ['stove', 'pan'],
     sw: {
       pljeskavice: { say: 'вместо плескавицы белый сыр', give: ['belisir', 400],
         own: [[2, 'Лепиньи прогреть на той же сковороде.', 'Лепиньи прогреть на той же сковороде, а лепинью без мяса ({кто}) — на чистой.'], [3, '{Кто} — вместо плескавицы белый сыр, 100 г на порцию.']] },
@@ -1413,6 +1501,7 @@ const RAW_DISH = [
   { id: 'vrat', n: 'Свиная шея', sub: 'на сковороде, с печёным картофелем', sr: 'svinjski vrat',
     k: 1, t: 35, a: 20, m: 'all', tags: ['pork'],
     ing: [['vrat', 700], ['krompir', 1000], ['beliluk', 3], ['aleva', 0.5], ['biber'], ['ulje']],
+    gear: ['stove', 'oven', 'pan', 'tray'],
     sw: {
       vrat: { say: 'вместо мяса яичница', give: ['jaja', 8], own: [[1, '{Кто} — вместо мяса яичница, два яйца на порцию: пожарить на отдельной сковороде, 3–4 минуты.']] },
     },
@@ -1425,6 +1514,7 @@ const RAW_DISH = [
   { id: 'curetina', n: 'Индейка в сметане', sub: 'с паприкой и гречкой', sr: '',
     k: 1, t: 30, a: 20, m: 'all', tags: ['turkey', 'buckwheat'],
     ing: [['curfile', 600], ['luk', 1], ['kpavlaka', 200], ['puter', 30], ['heljda', 300], ['aleva', 1], ['brasno', 1], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan'],
     sw: {
       luk: noLuk([1, 'обжарить до золотистого, добавить лук, жарить 3 минуты', 'обжарить до золотистого']),
       puter: oil([0, ' Добавить сливочное масло.', ' Добавить ложку растительного масла.']),
@@ -1439,6 +1529,7 @@ const RAW_DISH = [
   { id: 'kobasice', n: 'Колбаски с капустой', sub: 'с тушёной квашеной капустой и картофелем', sr: 'kobasice sa kiselim kupusom',
     k: 1, t: 35, a: 15, m: '10-4', tags: ['pork', 'kupus'],
     ing: [['kobasice', 600], ['kkrezani', 800], ['krompir', 600], ['luk', 1], ['aleva', 0.5], ['lovor'], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan', 'pan'],
     sw: {
       kobasice: { say: 'вместо колбасок яичница', give: ['jaja', 8], own: [[2, '{Кто} — вместо колбасок яичница, два яйца на порцию: пожарить на отдельной сковороде, 3–4 минуты.']] },
       luk: noLuk([1, 'Лук обжарить, добавить отжатую капусту, паприку, лавровый лист и полстакана воды.', 'В разогретое масло выложить отжатую капусту, добавить паприку, лавровый лист и полстакана воды.']),
@@ -1452,6 +1543,7 @@ const RAW_DISH = [
   { id: 'karbonara', n: 'Карбонара', sub: 'спагетти с беконом, яйцом и сыром', sr: '',
     k: 1, t: 20, a: 20, m: 'all', tags: ['pork', 'pasta'],
     ing: [['spagete', 400], ['slanina', 200], ['jaja', 4], ['parmezan', 100], ['biber']],
+    gear: ['stove', 'pot', 'pan', 'grater', 'colander'],
     sw: {
       slanina: { say: 'без бекона',
         own: [[1, 'вытопить на среднем огне до хруста.', 'вытопить на среднем огне до хруста: его кладут в тарелки, {кто} — без него.'],
@@ -1467,6 +1559,7 @@ const RAW_DISH = [
   { id: 'raznjici', n: 'Куриные шашлычки', sub: 'с шопским салатом и лепиньей', sr: 'ražnjići, šopska salata',
     k: 1, t: 30, a: 25, m: '6-9', tags: ['chicken'],
     ing: [['pilfile', 700], ['paradajz', 500], ['krastavac', 2], ['paprika', 1], ['luk', 1], ['belisir', 200], ['lepinje', 4], ['aleva', 0.5], ['ulje']],
+    gear: ['stove', 'pan', 'grater'],
     sw: {
       pilfile: { say: 'вместо курицы больше сыра', give: ['belisir', 400], own: [[1, '{Кто} — вместо курицы ещё 100 г белого сыра к салату.']] },
       luk: noLuk([2, 'Помидоры, огурцы, перец и лук нарезать кубиками', 'Помидоры, огурцы и перец нарезать кубиками']),
@@ -1481,6 +1574,7 @@ const RAW_DISH = [
   { id: 'prazpasta', n: 'Паста с пореем', sub: 'с беконом, в сливочном соусе', sr: '',
     k: 1, t: 25, a: 20, m: '9-3', tags: ['pasta', 'leek'],
     ing: [['praziluk', 2], ['slanina', 150], ['pavlakakuv', 300], ['parmezan', 60], ['makarone', 400], ['biber']],
+    gear: ['stove', 'pot', 'deeppan', 'grater', 'colander'],
     sw: {
       slanina: { say: 'без бекона', give: ['ulje'],
         own: [[1, 'Бекон нарезать брусочками и вытопить до румяности. Добавить порей полукольцами, томить 6–7 минут.', 'Бекон нарезать брусочками и вытопить до румяности на отдельной сковороде: его кладут в тарелки, {кто} — без него. Порей полукольцами томить на двух ложках растительного масла 6–7 минут.']],
@@ -1497,6 +1591,7 @@ const RAW_DISH = [
   { id: 'spanjaja', n: 'Шпинат с яичницей', sub: 'тушёный шпинат, пюре и яйцо-глазунья', sr: 'spanać sa jajima',
     k: 1, t: 30, a: 25, m: '3-5', tags: ['spinach', 'eggs'],
     ing: [['spanac', 800], ['krompir', 800], ['beliluk', 3], ['jaja', 4], ['mleko', 250], ['puter', 40], ['brasno', 1], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'deeppan', 'pan', 'colander', 'masher'],
     steps: [
       'Картофель отварить и размять с половиной масла и частью горячего молока.',
       'Шпинат промыть, обдать кипятком, отжать и порубить.',
@@ -1507,6 +1602,7 @@ const RAW_DISH = [
   { id: 'mladkrompir', n: 'Молодой картофель с творогом', sub: 'с укропом, редисом и сметаной', sr: '',
     k: 1, t: 30, a: 10, m: '5-6', tags: ['potato', 'curd'],
     ing: [['mladiluk', 1], ['rotkvice', 1], ['mladikrompir', 1000], ['mirodjija', 1], ['sitansir', 400], ['kpavlaka', 200], ['puter', 40]],
+    gear: ['stove', 'pot'],
     sw: {
       mladiluk: off('без зелёного лука', [2, 'со сметаной, зелёным луком и солью', 'со сметаной и солью']),
       mirodjija: off('без укропа', [1, 'добавить сливочное масло и рубленый укроп', 'добавить сливочное масло']),
@@ -1521,6 +1617,7 @@ const RAW_DISH = [
   { id: 'svinjabuka', n: 'Свинина с яблоками', sub: 'с луком и картофельным пюре', sr: '',
     k: 1, t: 35, a: 25, m: '9-3', tags: ['pork', 'apple'],
     ing: [['krompir', 800], ['luk', 2], ['jabuka', 3], ['vrat', 700], ['mleko', 150], ['puter', 40], ['biber'], ['ulje']],
+    gear: ['stove', 'pot', 'lidpan', 'masher'],
     sw: {
       luk: noLuk([2, 'обжарить лук полукольцами и яблоки дольками', 'обжарить яблоки дольками']),
     },
@@ -1535,6 +1632,7 @@ const RAW_DISH = [
   { id: 'b_ovsyanka', meal: 'B', n: 'Овсянка с фруктами', sub: 'на молоке, с мёдом', sr: '',
     k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'],
     ing: [['voce'], ['mleko', 900], ['ovsene', 240], ['med']],
+    gear: ['stove', 'pot'],
     sw: {
       med: plate('без мёда', 1, ' вместе с мёдом', ''),
     },
@@ -1545,6 +1643,7 @@ const RAW_DISH = [
   { id: 'b_jaja', meal: 'B', n: 'Яичница с беконом', sub: 'с хлебом', sr: '',
     k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'],
     ing: [['slanina', 150], ['jaja', 8], ['biber'], ['hleb']],
+    gear: ['stove', 'pan'],
     sw: {
       slanina: { say: 'без бекона', give: ['ulje'],
         own: [[0, 'Бекон обжарить на сухой сковороде до хруста.', 'Бекон обжарить на сухой сковороде до хруста: {кто} — без него.'],
@@ -1559,6 +1658,7 @@ const RAW_DISH = [
   { id: 'b_omlet', meal: 'B', n: 'Омлет с сыром', sub: 'с хлебом', sr: '',
     k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'],
     ing: [['jaja', 8], ['mleko', 100], ['kackavalj', 120], ['puter', 20], ['hleb']],
+    gear: ['stove', 'lidpan', 'grater'],
     sw: {
       mleko: off('без молока', [0, 'с молоком и солью', 'с солью']),
       kackavalj: off('без сыра', [1, 'посыпать тёртым сыром и накрыть крышкой', 'накрыть крышкой']),
@@ -1572,6 +1672,7 @@ const RAW_DISH = [
   { id: 'b_tost', meal: 'B', n: 'Горячие бутерброды', sub: 'с ветчиной и сыром', sr: '',
     k: 1, t: 10, a: 10, m: 'all', tags: ['bread'],
     ing: [['sunka', 150], ['kackavalj', 150], ['puter', 20], ['hleb']],
+    gear: ['stove', 'lidpan'],
     sw: {
       sunka: plate('без ветчины', 0, 'положить ветчину и сыр', 'положить сыр'),
       puter: oil([1, 'на сливочном масле', 'на растительном масле']),
@@ -1605,6 +1706,7 @@ const RAW_DISH = [
   { id: 'b_manka', meal: 'B', n: 'Манная каша', sub: 'на молоке, с джемом', sr: '',
     k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'],
     ing: [['mleko', 1000], ['puter', 20], ['griz', 160], ['dzem'], ['secer']],
+    gear: ['stove', 'pot'],
     sw: {
       dzem: plate('без джема', 1, ' Подавать с джемом.', ''),
     },
@@ -1615,6 +1717,7 @@ const RAW_DISH = [
   { id: 'b_vsmyatku', meal: 'B', n: 'Яйца всмятку', sub: 'с белым сыром и хлебом', sr: '',
     k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'],
     ing: [['jaja', 8], ['belisir', 200], ['puter', 20], ['hleb']],
+    gear: ['stove', 'pot'],
     sw: {
       belisir: plate('без белого сыра', 1, 'К яйцам — белый сыр. ', ''),
       hleb: plate('без хлеба', 1, 'Хлеб намазать сливочным маслом.', ''),
@@ -1626,6 +1729,7 @@ const RAW_DISH = [
   { id: 'b_popara', meal: 'B', n: 'Попара', sub: 'размоченный хлеб с белым сыром и каймаком', sr: 'popara',
     k: 1, t: 10, a: 10, m: 'all', tags: ['bread'],
     ing: [['mleko', 400], ['belisir', 200], ['kajmak', 100], ['hleb']],
+    gear: ['stove', 'pot'],
     steps: [
       'Вчерашний хлеб нарезать кубиками, примерно четыре толстых ломтя на двоих.',
       'Молоко вскипятить пополам с водой и слегка посолить. Всыпать хлеб и помешивать 2–3 минуты, пока он не впитает жидкость.',
@@ -1636,6 +1740,7 @@ const RAW_DISH = [
   { id: 'b_syrniki', meal: 'B', slow: 1, n: 'Сырники', sub: 'со сметаной и джемом', sr: '',
     k: 1, t: 25, a: 25, m: 'all', tags: ['dough'],
     ing: [['jaja', 2], ['sitansir', 500], ['kpavlaka', 200], ['dzem'], ['brasno', 4], ['secer'], ['ulje']],
+    gear: ['stove', 'pan', 'sieve'],
     sw: {
       kpavlaka: plate('без сметаны', 2, ' Подавать со сметаной.', ''),
       dzem: plate('без джема', 2, ' Сверху — джем.', ''),
@@ -1648,6 +1753,7 @@ const RAW_DISH = [
   { id: 'b_oladi', meal: 'B', slow: 1, n: 'Оладьи с яблоком', sub: 'на йогурте, со сметаной', sr: '',
     k: 1, t: 25, a: 25, m: '9-4', tags: ['dough'],
     ing: [['jabuka', 2], ['jaja', 2], ['jogurt', 400], ['kpavlaka', 200], ['prasak'], ['brasno'], ['secer'], ['ulje']],
+    gear: ['stove', 'pan', 'grater'],
     sw: {
       kpavlaka: plate('без сметаны', 2, ' Подавать со сметаной.', ''),
     },
@@ -1659,6 +1765,7 @@ const RAW_DISH = [
   { id: 'b_palacinke', meal: 'B', slow: 1, n: 'Блинчики', sub: 'тонкие, с джемом', sr: 'palačinke',
     k: 1, t: 30, a: 30, m: 'all', tags: ['dough'],
     ing: [['jaja', 3], ['mleko', 500], ['dzem'], ['brasno'], ['secer'], ['ulje']],
+    gear: ['stove', 'pan'],
     steps: [
       'Яйца взбить с молоком, щепоткой соли и ложкой сахара. Вмешать 250 г муки (около двух стаканов) и две ложки масла. Тесто должно быть как жидкие сливки.',
       'Жарить тонкие блинчики на хорошо разогретой сковороде, по минуте с каждой стороны.',
@@ -1667,6 +1774,7 @@ const RAW_DISH = [
   { id: 'b_ustipci', meal: 'B', slow: 1, n: 'Уштипцы', sub: 'пончики с белым сыром и айваром', sr: 'uštipci',
     k: 1, t: 30, a: 30, m: 'all', tags: ['dough'],
     ing: [['jaja', 1], ['jogurt', 300], ['belisir', 200], ['ajvar'], ['prasak'], ['brasno'], ['ulje']],
+    gear: ['stove', 'deeppan'],
     steps: [
       'Йогурт смешать с яйцом, половиной чайной ложки соли и пакетиком разрыхлителя. Вмешать 400 г муки: тесто должно быть густым и липким.',
       'В сотейнике разогреть масло слоем в два пальца. Ложкой, смоченной в масле, опускать в него порции теста.',
@@ -1675,6 +1783,7 @@ const RAW_DISH = [
   { id: 'b_saksuka', meal: 'B', slow: 1, n: 'Шакшука', sub: 'яйца в томатном соусе', sr: '',
     k: 1, t: 20, a: 15, m: 'all', tags: ['eggs'],
     ing: [['luk', 1], ['beliluk', 2], ['jaja', 8], ['belisir', 100], ['pelat', 1], ['aleva', 0.5], ['ulje'], ['hleb']],
+    gear: ['stove', 'lidpan'],
     sw: {
       luk: noLuk([0, 'Лук обжарить до мягкости, добавить чеснок и паприку, влить томаты и размять.', 'В разогретом масле минуту прогреть чеснок с паприкой, влить томаты и размять.']),
       belisir: plate('без сыра', 2, 'Сверху раскрошить сыр.', ''),
@@ -1688,6 +1797,7 @@ const RAW_DISH = [
   { id: 'b_przenice', meal: 'B', slow: 1, n: 'Прженице', sub: 'гренки в яйце с белым сыром', sr: 'prženice',
     k: 1, t: 15, a: 15, m: 'all', tags: ['bread'],
     ing: [['jaja', 4], ['mleko', 200], ['belisir', 200], ['ulje'], ['hleb']],
+    gear: ['stove', 'pan'],
     sw: {
       mleko: off('без молока', [0, 'с молоком и щепоткой соли', 'с двумя ложками воды и щепоткой соли']),
       belisir: plate('без белого сыра', 2, 'Подавать с белым сыром.', ''),
@@ -1700,6 +1810,7 @@ const RAW_DISH = [
   { id: 'b_sutlijas', meal: 'B', slow: 1, n: 'Рисовая каша', sub: 'молочная, с корицей', sr: 'sutlijaš',
     k: 1, t: 35, a: 10, m: 'all', tags: ['porridge'],
     ing: [['mleko', 1000], ['pirinac', 200], ['secer'], ['cimet']],
+    gear: ['stove', 'pot'],
     steps: [
       'Рис промыть, залить двумя стаканами воды и варить 10 минут, пока вода не впитается.',
       'Влить молоко, добавить две ложки сахара и щепотку соли. Варить на слабом огне 20 минут, помешивая.',
@@ -1793,6 +1904,20 @@ const Core = (() => {
     return out;
   }
 
+  // ── техника и посуда ──
+  const GEAR = Object.create(null);
+  for (const id of Object.keys(RAW_GEAR)) { const [n, o] = RAW_GEAR[id]; GEAR[id] = { id, n, ask: !!(o && o.ask), hide: !!(o && o.hide) }; }
+  const GEAR_ORDER = Object.keys(RAW_GEAR), GEAR_ASK = GEAR_ORDER.filter(id => GEAR[id].ask).map(id => GEAR[id]);
+  // чего нет на кухне (lack): список из хранилища или после правки — только то, о чём спрашиваем, по порядку справочника
+  function cleanLack(list) {
+    const lack = new Set(Array.isArray(list) ? list : []);
+    return GEAR_ASK.filter(g => lack.has(g.id)).map(g => g.id);
+  }
+  // блюдо есть на чём приготовить; lack — Set того, чего на кухне нет
+  const usable = (d, lack) => !lack || !d.gear.some(g => lack.has(g));
+  // что понадобится для блюда, по-человечески
+  const gearNames = d => d.gear.filter(g => !GEAR[g].hide).map(g => GEAR[g].n);
+
   const DISHES = RAW_DISH.map(d => {
     // kinds: что блюдо содержит — виды всех его продуктов (фрукт месяца считаем фруктом)
     const kinds = new Set(d.ing.flatMap(([id]) => (id === 'voce' ? ['fruit'] : [...ING[id].kinds])));
@@ -1803,7 +1928,7 @@ const Core = (() => {
       prod: d.ing.some(([id]) => id === 'voce' || (ING[id] && ING[id].m)),
       // flesh: в блюде есть мясо, птица или рыба
       kinds, meat: kinds.has('meat'), fish: kinds.has('fish'), flesh: kinds.has('meat') || kinds.has('fish'),
-      sw: rules(d.sw), ban: dishKey(d.id),
+      sw: rules(d.sw), ban: dishKey(d.id), gear: GEAR_ORDER.filter(g => (d.gear || []).includes(g)),
     });
   });
   const BY = Object.create(null);
@@ -1883,8 +2008,8 @@ const Core = (() => {
   // блюдо убрано из меню целиком: его не ест хоть один едок. В fit этого нет нарочно: блюдо, которое
   // уже стоит в прошедшем дне, по-прежнему показываем с заменами продуктов
   const dropped = (d, who) => who.some(no => no.has(d.ban));
-  // блюдо годится в меню: по сезону, не убрано и готовится для всех едоков
-  const allowed = (d, month, who) => d.months.includes(month) && !dropped(d, who) && !!fit(d, who, month);
+  // блюдо годится в меню: по сезону, не убрано, есть на чём приготовить и готовится для всех едоков
+  const allowed = (d, month, who, lack) => d.months.includes(month) && !dropped(d, who) && usable(d, lack) && !!fit(d, who, month);
   // план блюда, которое уже стоит в меню: если оно больше не годится (прошедший день), показываем как в рецепте
   const plan = (dish, who, month) => fit(dish, who, month) || fit(dish, NONE, month);
   const listed = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1]);
@@ -1910,13 +2035,13 @@ const Core = (() => {
   // блюдо подходит приёму пищи: супы только на обед, завтраки отдельно
   const fits = (x, m, k) => !x.B && x.k === k && (m === 'L' || !x.soup);
 
-  // o: {key, ws, month, who, recent:Set, rr, keep, from} → слоты [{d, m, k, id}]
+  // o: {key, ws, month, who, lack, recent:Set, rr, keep, from} → слоты [{d, m, k, id}]
   // keep — прежние слоты недели: блюда, которые по-прежнему годятся, остаются на своих местах,
   // подбираем только замену остальным и пустые места. from — сколько дней недели уже прошло: их не трогаем
   function generate(o) {
     const rand = rng(hash(o.key + '|' + (o.rr || 0)));
     const plans = new Map(), from = o.from || 0;
-    for (const x of DISHES) { const p = x.months.includes(o.month) && !dropped(x, o.who) && fit(x, o.who, o.month); if (p) plans.set(x, p); }
+    for (const x of DISHES) { const p = x.months.includes(o.month) && !dropped(x, o.who) && usable(x, o.lack) && fit(x, o.who, o.month); if (p) plans.set(x, p); }
     const ok = DISHES.filter(x => plans.has(x));
     // P: блюдо, как его приготовят этим едокам (без замен то же, что в рецепте)
     const P = x => plans.get(x) || x;
@@ -2023,7 +2148,7 @@ const Core = (() => {
     if (cur.m === 'B') {
       const inWeek = new Set(slots.filter(s => s.m === 'B' && s.id !== cur.id).map(s => s.id));
       const slow = !!(curDish && curDish.slow);
-      const c = shuffled(DISHES.filter(x => x.B && !!x.slow === slow && allowed(x, o.month, o.who) && !inWeek.has(x.id)), rng(hash(o.key + '|swapB|' + slow)));
+      const c = shuffled(DISHES.filter(x => x.B && !!x.slow === slow && allowed(x, o.month, o.who, o.lack) && !inWeek.has(x.id)), rng(hash(o.key + '|swapB|' + slow)));
       if (c.length < 2) return cur.id;
       return c[(c.findIndex(x => x.id === cur.id) + 1) % c.length].id;
     }
@@ -2031,7 +2156,7 @@ const Core = (() => {
     const oIds = new Set(others.map(s => s.id)), oTags = new Set(), lTags = new Set();
     others.forEach(s => { const d = BY[s.id]; if (d) d.vt.forEach(t => { oTags.add(t); if (s.m === cur.m) lTags.add(t); }); });
     const weekend = isWeekend(o.ws, cur.d);
-    const ok = DISHES.filter(x => !x.B && allowed(x, o.month, o.who) && !oIds.has(x.id) && (weekend || !x.long));
+    const ok = DISHES.filter(x => !x.B && allowed(x, o.month, o.who, o.lack) && !oIds.has(x.id) && (weekend || !x.long));
     let base = ok.filter(x => fits(x, cur.m, cur.k));
     if (base.length < 2) base = ok.filter(x => cur.m === 'L' || !x.soup);
     let c = base.filter(x => x.id === cur.id || (!x.vt.some(t => oTags.has(t)) && !o.recent.has(x.id)));
@@ -2149,9 +2274,9 @@ const Core = (() => {
   }
 
   // сезонные продукты, под которые в этом месяце есть блюда (с учётом ограничений)
-  function inSeason(month, who) {
+  function inSeason(month, who, lack) {
     const usedNow = new Set();
-    for (const d of DISHES) { const p = d.months.includes(month) && !dropped(d, who) && fit(d, who, month); if (p) for (const e of p.ing) usedNow.add(e.id); }
+    for (const d of DISHES) { const p = d.months.includes(month) && !dropped(d, who) && usable(d, lack) && fit(d, who, month); if (p) for (const e of p.ing) usedNow.add(e.id); }
     const out = [];
     for (const id of ING_ORDER) {
       const g = ING[id];
@@ -2174,7 +2299,7 @@ const Core = (() => {
   return {
     SECTIONS, PLAN, KIND, ING, DISHES, BY, TREE, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
     generate, gaps, dayMeals, swapNext, shopping, fit, plan, cook, said, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
-    covered, cleanNo, noName, listed, dishKey, dropped,
+    covered, cleanNo, noName, listed, dishKey, dropped, GEAR, GEAR_ASK, cleanLack, usable, gearNames,
   };
 })();
 
@@ -2196,7 +2321,7 @@ const Core = (() => {
   const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
   const LS = 'rucak.v1';
   const BASE = 4; // версия базы блюд: рецепты и правила замен в них
-  const VERSION = '1.5'; // версия приложения: меняется вместе с записью в CHANGELOG.md
+  const VERSION = '1.6'; // версия приложения: меняется вместе с записью в CHANGELOG.md
   const CHANGELOG = 'https://github.com/akamenskiy/Rucak/blob/main/CHANGELOG.md';
 
   const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
@@ -2209,9 +2334,10 @@ const Core = (() => {
   // no — что не едят все: список id видов и продуктов и ключей блюд (Core.cleanNo);
   // who — едоки по порядку: необязательное имя и что не ест именно этот едок.
   // В who лежат только заполненные записи; действуют первые people из них.
+  // lack — чего нет на кухне: список id техники и посуды (Core.cleanLack).
   const QUICK = ['pork', 'fish', 'meat']; // частые запреты: в настройках всегда на виду
   function defaults() {
-    return { v: 3, t: 0, people: 2, ws: 0, no: [], who: [], weeks: {} };
+    return { v: 3, t: 0, people: 2, ws: 0, no: [], who: [], lack: [], weeks: {} };
   }
   // до версии 1.3 запретов было три, и «мясо» означало «ни мяса, ни рыбы»
   const readNo = r => C.cleanNo(Array.isArray(r) ? r.slice(0, 300)
@@ -2223,6 +2349,7 @@ const Core = (() => {
   function bansOf(s) {
     return Array.from({ length: s.people }, (_, i) => new Set(s.no.concat(s.who[i] ? s.who[i].no : [])));
   }
+  const lackOf = () => new Set(state.lack);
   // как называть едоков в рецепте: именем, а без имени — по номеру строки в настройках
   const names = () => Array.from({ length: state.people }, (_, i) => (state.who[i] && state.who[i].name) || 'едок ' + (i + 1));
   // всё, что пришло из хранилища, проверяем: наружу попадают только известные блюда и числа
@@ -2233,6 +2360,7 @@ const Core = (() => {
     if (Number.isInteger(r.people) && r.people >= 1 && r.people <= 6) s.people = r.people;
     if (Number.isInteger(r.ws) && r.ws >= 0 && r.ws <= 6) s.ws = r.ws;
     s.no = readNo(r.no);
+    s.lack = C.cleanLack(r.lack);
     if (Array.isArray(r.who)) s.who = trimWho(r.who.slice(0, 6).map(p => ({ name: cleanName(p && p.name), no: readNo(p && p.no) })));
     if (r.weeks && typeof r.weeks === 'object') {
       for (const key of Object.keys(r.weeks).slice(0, 12)) {
@@ -2328,7 +2456,7 @@ const Core = (() => {
     for (const k of Object.keys(state.weeks)) if (k !== key) for (const x of state.weeks[k].slots) s.add(x.id);
     return s;
   }
-  const genOpts = (key, start, rr) => ({ key, ws: state.ws, month: C.monthOf(start), who: bansOf(state), recent: recentIds(key), rr: rr || 0 });
+  const genOpts = (key, start, rr) => ({ key, ws: state.ws, month: C.monthOf(start), who: bansOf(state), lack: lackOf(), recent: recentIds(key), rr: rr || 0 });
   function prune() {
     const min = C.ymd(C.addDays(C.weekStart(now(), state.ws), -14));
     for (const k of Object.keys(state.weeks)) if (k < min) delete state.weeks[k];
@@ -2374,6 +2502,7 @@ const Core = (() => {
   function fmtTime(t) { if (t < 60) return t + ' мин'; const h = Math.floor(t / 60), m = t % 60; return h + ' ч' + (m ? ' ' + m + ' мин' : ''); }
   const eaters = p => p + ' ' + C.plural(p, 'едока', 'едоков', 'едоков');
   const lower = s => s[0].toLowerCase() + s.slice(1);
+  const upper = s => s[0].toUpperCase() + s.slice(1);
   function range(start) {
     const end = C.addDays(start, 6);
     return start.getDate() + (start.getMonth() === end.getMonth() ? '' : ' ' + MON_S[start.getMonth()]) + '–' + end.getDate() + ' ' + MON_S[end.getMonth()];
@@ -2395,11 +2524,11 @@ const Core = (() => {
       rows.push(`<li><span class="nm">${esc(g.n)}${g.m ? SZN : ''}${tag}</span>${qty ? `<i class="lead"></i><b class="q">${esc(qty)}</b>` : ''}</li>`);
     }
     pantry.push('соль');
-    const said = C.said(p, who);
+    const said = C.said(p, who), gear = C.gearNames(dish);
     const steps = C.cook(dish, p, who).map(x => `<li><span>${esc(x.t)}${x.notes.map(n => `<span class="solo">${esc(n)}</span>`).join('')}</span></li>`).join('');
     return (said.length ? noteHTML('', 'Рецепт изменён под ваши ограничения', `<p>${esc(said.join('. '))}.</p>`) : '') +
       `<section class="block"><h3>Продукты</h3><ul class="ing">${rows.join('')}</ul><p class="pantry">Из запасов: ${esc(pantry.join(', '))}.</p></section>` +
-      `<section class="block"><h3>Как готовить</h3><ol class="steps">${steps}</ol></section>`;
+      `<section class="block"><h3>Как готовить</h3>${gear.length ? `<p class="gear">Понадобится: ${esc(gear.join(', '))}.</p>` : ''}<ol class="steps">${steps}</ol></section>`;
   }
   const noteHTML = (cls, head, body) => `<section class="note ${cls}"><h3>${esc(head)}</h3>${body}</section>`;
   function statusText(m, e) {
@@ -2454,7 +2583,7 @@ const Core = (() => {
   function viewWeek() {
     const { start, month, week } = weekCtx(sel.week);
     const today = C.ymd(now());
-    const who = bansOf(state), strip = C.inSeason(month, who), inMenu = C.seasonalIn(week.slots, month, who).map(id => lower(BY[id].n));
+    const who = bansOf(state), strip = C.inSeason(month, who, lackOf()), inMenu = C.seasonalIn(week.slots, month, who).map(id => lower(BY[id].n));
     let h = segHTML('week') + '<p class="lead-text">' +
       (strip.length ? `В сезоне: ${esc(strip.join(', '))}. ` : '') +
       (inMenu.length ? `На этой неделе из них готовим: ${esc(inMenu.join(', '))}.` : 'На этой неделе блюд из сезонных продуктов нет.') + '</p><ol class="week">';
@@ -2549,15 +2678,15 @@ const Core = (() => {
       return `<button class="chip" type="button" id="${pre}-${id}" data-act="no" data-v="${id}"${w} aria-pressed="${cov || set.has(id)}"${cov ? ' disabled' : ''}>${esc(C.noName(id))}</button>`;
     }).join('') + `<button class="chip more" type="button" id="${pre}More" data-act="pick"${w}>Другое…</button>`;
   }
-  // когда под ограничения не хватает блюд, говорим об этом прямо: блюдо с продуктом,
-  // который не едят и который в рецепте нечем обойти, из меню выпадает
+  // когда под ограничения не хватает блюд, говорим об этом прямо: из меню выпадает блюдо с продуктом,
+  // который не едят и который в рецепте нечем обойти, и блюдо, которое не на чем приготовить
   function warnHTML() {
-    const who = bansOf(state);
-    if (!who.some(no => no.size)) return '';
+    const who = bansOf(state), lack = lackOf();
+    if (!who.some(no => no.size) && !lack.size) return '';
     if (C.gaps(weekCtx(0).week.slots, todayIndex()) + C.gaps(weekCtx(1).week.slots, 0)) {
       return noteHTML('hot', 'Под эти ограничения не хватает блюд', '<p>Часть дней в меню этой или следующей недели осталась без блюда.</p>');
     }
-    const ok = C.DISHES.filter(d => C.allowed(d, weekCtx(0).month, who)), main = ok.filter(d => !d.B).length, few = [];
+    const ok = C.DISHES.filter(d => C.allowed(d, weekCtx(0).month, who, lack)), main = ok.filter(d => !d.B).length, few = [];
     if (main < 16) few.push('на обед и ужин — ' + main);
     if (ok.length - main < 5) few.push('на завтрак — ' + (ok.length - main));
     return few.length ? `<p class="hint">Подходящих блюд сейчас мало: ${few.join(', ')}. Меню будет часто повторяться.</p>` : '';
@@ -2591,7 +2720,10 @@ const Core = (() => {
       </div></fieldset>
       <fieldset><legend>Не едим</legend><div class="chips">
         ${noChips('no', state.no, -1)}
-      </div>${whoLink}</fieldset>${who}${warnHTML()}
+      </div>${whoLink}</fieldset>${who}
+      <fieldset><legend>Нет на кухне</legend><div class="chips">
+        ${C.GEAR_ASK.map(g => chip('lack-' + g.id, 'lack', g.id, state.lack.includes(g.id), esc(upper(g.n)))).join('')}
+      </div><p class="hint">Отметьте, чего у вас нет: блюда, которым это нужно, в меню не попадут.</p></fieldset>${warnHTML()}
       <fieldset><legend>Первый день недели</legend><div class="chips">
         ${DOW_S.map((d, i) => chip('ws' + i, 'ws', i, state.ws === i, d)).join('')}
       </div><p class="hint">В этот день начинается новое меню. Список покупок на него готов за два дня.</p></fieldset>
@@ -2626,8 +2758,9 @@ const Core = (() => {
       week.slots = C.generate(Object.assign(genOpts(key, start, week.rr), { keep: week.slots, from: off ? 0 : todayIndex() }));
     }
   }
-  // запреты, которые действуют на меню: у каждого едока общие вместе с личными, без закрытых более общими
-  const noKey = () => bansOf(state).map(no => C.cleanNo([...no]).join()).join('|');
+  // всё, что ограничивает меню: запреты каждого едока (общие вместе с личными, без закрытых более общими)
+  // и то, чего нет на кухне
+  const noKey = () => bansOf(state).map(no => C.cleanNo([...no]).join()).join('|') + '#' + state.lack.join();
   // поставить или снять запрет в общем списке (who < 0) или в списке едока
   function toggleNo(who, id) {
     const flip = no => C.cleanNo(no.includes(id) ? no.filter(x => x !== id) : no.concat(id));
@@ -2651,13 +2784,17 @@ const Core = (() => {
       state.people = p;
     } else if (act === 'no') {
       if (!toggleNo(i, v)) return;
+    } else if (act === 'lack') {
+      const lack = C.cleanLack(state.lack.includes(v) ? state.lack.filter(x => x !== v) : state.lack.concat(v));
+      if (lack.join() === state.lack.join()) return;
+      state.lack = lack;
     } else if (act === 'ws') {
       const w = Number(v);
       if (w === state.ws || !(w >= 0 && w <= 6)) return;
       rebuildWeeks(() => { state.ws = w; });
       sel.week = 0; sel.list = todayIndex() >= 5 ? 1 : 0;
     }
-    // меню правим, только если изменилось то, что не ест кто-то из едоков:
+    // меню правим, только если изменилось то, что не ест кто-то из едоков, или то, чего нет на кухне:
     // личное ограничение, которое уже есть в общих, меню не меняет
     if (act !== 'ws' && noKey() !== before) refitWeeks();
     touch(); render();
@@ -2876,7 +3013,7 @@ const Core = (() => {
     else if (a === 'undrop') undropDish(el.dataset.id, Number(el.dataset.w), Number(el.dataset.i));
     else if (a === 'copy') copyList(el);
     else if (a === 'nextlist') { sel.list = 1; if (tab === 'list') render(); else location.hash = '#list'; }
-    else if (a === 'people' || a === 'ws') changeSetting(a, el.dataset.v);
+    else if (a === 'people' || a === 'ws' || a === 'lack') changeSetting(a, el.dataset.v);
     else if (a === 'no') changeSetting(a, el.dataset.v, el.dataset.who === undefined ? -1 : Number(el.dataset.who));
     else if (a === 'ex') changeSetting('no', el.dataset.ex, pickWho);
     else if (a === 'pick') openPick(el.dataset.who === undefined ? -1 : Number(el.dataset.who));
