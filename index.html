@@ -204,6 +204,7 @@ button.mrow { cursor: pointer; }
 .row .nm .sr { display: block; width: fit-content; margin-top: 4px; }
 .row .q { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; line-height: 1.3; }
 .row .when { display: block; font-size: 12px; color: var(--hot); }
+.row .had { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
 .row input:checked ~ .nm, .row input:checked ~ .q { opacity: .45; }
 .row input:checked ~ .nm { text-decoration: line-through; }
 .hint { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
@@ -1455,7 +1456,10 @@ const Core = (() => {
     return c[(c.findIndex(x => x.id === cur.id) + 1) % c.length].id;
   }
 
-  function shopping(slots, people, no, month) {
+  // ticks: {ключ: сколько уже куплено}. У каждой позиции: need — сколько нужно всего, have — сколько куплено
+  // (−1: не куплено), buy — сколько купить сейчас, done — куплено достаточно, set — что записать при отметке.
+  // extra — куплено, а в меню больше не входит.
+  function shopping(slots, people, no, month, ticks) {
     const map = new Map(), pantry = new Set();
     for (const s of slots) {
       const dish = BY[s.id];
@@ -1472,12 +1476,29 @@ const Core = (() => {
         if (late) e.late = e.late < 0 ? s.d : Math.min(e.late, s.d);
       }
     }
-    const all = [...map.values()].sort((a, b) => ING_ORDER.indexOf(a.id) - ING_ORDER.indexOf(b.id));
+    const byOrder = (a, b) => ING_ORDER.indexOf(a.id) - ING_ORDER.indexOf(b.id);
+    const all = [...map.values()].sort(byOrder), bought = ticks || {};
+    for (const e of all) {
+      const t = bought[e.key];
+      e.need = shopAmount(e.id, e.q);
+      e.have = typeof t === 'number' ? t : -1;
+      // без количества («упаковка») хватает самой отметки; иначе сравниваем с тем, сколько нужно теперь
+      const left = e.have < 0 ? e.q : e.need ? e.q - e.have : 0;
+      e.done = e.have >= 0 && left < 1e-6;
+      e.buy = e.done ? 0 : shopAmount(e.id, left);
+      e.set = e.done ? e.have : Math.max(0, e.have) + e.buy;
+    }
+    const extra = [];
+    for (const key of Object.keys(bought)) {
+      const id = key.replace('@late', '');
+      if (typeof bought[key] === 'number' && !map.has(key) && ING[id] && ING[id].sec !== 'pantry') extra.push({ key, id, have: bought[key] });
+    }
     return {
+      items: all,
       groups: SECTIONS.map(([sec, title]) => ({ sec, title, items: all.filter(e => e.late < 0 && ING[e.id].sec === sec) })).filter(g => g.items.length),
       late: all.filter(e => e.late >= 0),
+      extra: extra.sort(byOrder),
       pantry: ING_ORDER.filter(id => pantry.has(id)),
-      count: all.length,
     };
   }
 
@@ -1517,17 +1538,27 @@ const Core = (() => {
     if (u === 'tbsp') { const v = halves(q); return numStr(v) + ' ст. л.'; }
     return '';
   }
-  // сколько купить (с округлением вверх)
-  function fmtShop(id, q) {
+  // сколько купить: в единицах продукта, с округлением вверх до магазинного (чеснок — целыми головками).
+  // 0 — количества нет: берём упаковку
+  function shopAmount(id, q) {
     const u = ING[id].u;
-    if (!q) return '';
+    if (!(q > 0)) return 0;
     const up = (x, step) => Math.ceil(x / step - 1e-9) * step;
-    if (u === 'g') return q >= 1000 ? dec(up(q, 100) / 1000) + ' кг' : up(q, 50) + ' г';
-    if (u === 'ml') return q >= 1000 ? dec(up(q, 100) / 1000) + ' л' : up(q, 50) + ' мл';
-    if (u === 'pc') return up(q, 1) + ' шт';
-    if (u === 'clove') { const h = up(q / 8, 1); return h + ' ' + word(h, W.head); }
-    if (u === 'bunch') { const v = up(q, 1); return v + ' ' + word(v, W.bunch); }
-    if (u === 'can') { const v = up(q, 1); return v + ' ' + word(v, W.can); }
+    if (u === 'g' || u === 'ml') return q >= 1000 ? up(q, 100) : up(q, 50);
+    if (u === 'pc' || u === 'bunch' || u === 'can') return up(q, 1);
+    if (u === 'clove') return up(q / 8, 1) * 8;
+    return 0;
+  }
+  // подпись к количеству из shopAmount
+  function fmtAmount(id, v) {
+    const u = ING[id].u;
+    if (!(v > 0)) return '';
+    if (u === 'g') return mass(v, 'г', 'кг');
+    if (u === 'ml') return mass(v, 'мл', 'л');
+    if (u === 'pc') return v + ' шт';
+    if (u === 'clove') { const h = Math.ceil(v / 8 - 1e-9); return h + ' ' + word(h, W.head); }
+    if (u === 'bunch') return v + ' ' + word(v, W.bunch);
+    if (u === 'can') return v + ' ' + word(v, W.can);
     return '';
   }
 
@@ -1557,7 +1588,7 @@ const Core = (() => {
 
   return {
     SECTIONS, PLAN, ING, DISHES, BY, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
-    generate, dayMeals, swapNext, shopping, ingOf, fmtCook, fmtShop, plural, inSeason, seasonalIn, allowed, isWeekend,
+    generate, dayMeals, swapNext, shopping, ingOf, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
   };
 })();
 
@@ -1609,9 +1640,22 @@ const Core = (() => {
           else ok = false;
         }
         if (!ok) continue; // неделя старого формата или с неизвестным блюдом: соберём заново
+        // отметка хранит купленное количество; true — отметка прежнего формата, без количества
         const ticks = {};
+        let old = false;
         if (w.ticks && typeof w.ticks === 'object') {
-          for (const tk of Object.keys(w.ticks).slice(0, 300)) if (/^[a-z_]+(@late)?$/.test(tk) && w.ticks[tk] === true) ticks[tk] = true;
+          for (const tk of Object.keys(w.ticks).slice(0, 300)) {
+            const v = w.ticks[tk];
+            if (!/^[a-z_]+(@late)?$/.test(tk) || !ING[tk.replace('@late', '')]) continue;
+            if (v === true) { ticks[tk] = true; old = true; }
+            else if (Number.isFinite(v) && v >= 0 && v <= 1e6) ticks[tk] = v;
+          }
+        }
+        if (old) {
+          // прежние отметки переводим в количество: считаем, что куплено столько, сколько нужно сейчас
+          const [y, mo, d] = key.split('-').map(Number), need = {};
+          for (const e of C.shopping(slots, s.people, s.no, C.monthOf(new Date(y, mo - 1, d))).items) need[e.key] = e.need;
+          for (const tk of Object.keys(ticks)) if (ticks[tk] === true) { if (has(need, tk)) ticks[tk] = need[tk]; else delete ticks[tk]; }
         }
         s.weeks[key] = { slots, rr: Number.isInteger(w.rr) && w.rr >= 0 && w.rr < 1000 ? w.rr : 0, b: Number.isInteger(w.b) && w.b >= 0 && w.b < 1000 ? w.b : 0, ticks };
       }
@@ -1822,37 +1866,49 @@ const Core = (() => {
   // ── экран «Покупки» ──
   function viewList() {
     const { start, key, month, week } = weekCtx(sel.list);
-    const sh = C.shopping(week.slots, state.people, state.no, month);
+    const sh = C.shopping(week.slots, state.people, state.no, month, week.ticks);
+    const rowHTML = (tick, ing, attrs, qty) => {
+      const g = ING[ing], id = 'tick-' + tick.replace('@', '-');
+      return `<label class="row" for="${id}"><input type="checkbox" id="${id}" data-tick="${tick}" data-wk="${key}"${attrs}>` +
+        `<span class="nm">${esc(g.n)}${g.m ? SZN : ''}<span class="sr" lang="sr-Latn">${esc(g.sr)}</span></span><span class="q">${qty}</span></label>`;
+    };
     const row = e => {
-      const g = ING[e.id], id = 'tick-' + e.key.replace('@', '-');
+      // part: купили раньше, а после смены меню нужно больше
+      const part = !e.done && e.have > 0, amt = esc(C.fmtAmount(e.id, e.done ? e.need : e.buy));
       const when = e.late >= 0 ? `<span class="when">к ${DOW_TO[C.dow(C.addDays(start, e.late))]}</span>` : '';
-      return `<label class="row" for="${id}"><input type="checkbox" id="${id}" data-tick="${e.key}" data-wk="${key}"${week.ticks[e.key] ? ' checked' : ''}>` +
-        `<span class="nm">${esc(g.n)}${g.m ? SZN : ''}<span class="sr" lang="sr-Latn">${esc(g.sr)}</span></span><span class="q">${esc(C.fmtShop(e.id, e.q))}${when}</span></label>`;
+      return rowHTML(e.key, e.id, ` data-amt="${e.set}"${part ? ` data-had="${e.have}"` : ''}${e.done ? ' checked' : ''}`,
+        (part ? `ещё ${amt}<span class="had">уже есть ${esc(C.fmtAmount(e.id, e.have))}</span>` : amt) + when);
     };
     let h = segHTML('list');
     h += `<p class="lead-text">На ${eaters(state.people)}, вся неделя: завтраки, обеды и ужины.</p>`;
     h += `<div class="progress"><span id="progText"></span><span class="bar"><i id="progBar"></i></span></div>`;
     for (const g of sh.groups) h += `<section class="shop-sec"><h2>${esc(g.title)}</h2>${g.items.map(row).join('')}</section>`;
     if (sh.late.length) h += `<section class="shop-sec late"><h2>Купить позже, свежим</h2><p class="hint">Это для конца недели. С первого дня не долежит.</p>${sh.late.map(row).join('')}</section>`;
+    if (sh.extra.length) {
+      h += `<section class="shop-sec"><h2>Куплено, но больше не нужно</h2><p class="hint">Меню изменилось, и эти продукты в него уже не входят. Не покупали — снимите отметку.</p>` +
+        sh.extra.map(x => rowHTML(x.key, x.id, ` data-amt="${x.have}" data-extra checked`, esc(C.fmtAmount(x.id, x.have)))).join('') + '</section>';
+    }
     h += `<p class="pantry">Проверьте дома: ${esc(sh.pantry.map(id => ING[id].n).concat('соль').join(', '))}.</p>`;
     h += `<div class="actions"><button class="btn" type="button" id="copyList" data-act="copy">Скопировать некупленное</button></div>`;
     return h;
   }
   function updateProgress() {
-    const all = view.querySelectorAll('input[data-tick]'), done = view.querySelectorAll('input[data-tick]:checked').length;
+    const need = 'input[data-tick]:not([data-extra])';
+    const all = view.querySelectorAll(need), done = view.querySelectorAll(need + ':checked').length;
     const t = $('#progText'), b = $('#progBar');
     if (t) t.textContent = done === all.length && all.length ? 'Всё куплено' : `Куплено ${done} из ${all.length}`;
     if (b) b.style.width = (all.length ? Math.round(100 * done / all.length) : 0) + '%';
   }
   function listText() {
     const { start, month, week } = weekCtx(sel.list);
-    const sh = C.shopping(week.slots, state.people, state.no, month), L = ['Покупки на ' + range(start), ''];
-    const line = e => { const q = C.fmtShop(e.id, e.q); return '– ' + ING[e.id].n + ' (' + ING[e.id].sr + ')' + (q ? ': ' + q : ''); };
+    const sh = C.shopping(week.slots, state.people, state.no, month, week.ticks), L = ['Покупки на ' + range(start), ''];
+    // в списке только то, чего не хватает: у купленного частично — сколько докупить
+    const line = e => { const q = C.fmtAmount(e.id, e.buy); return '– ' + ING[e.id].n + ' (' + ING[e.id].sr + ')' + (q ? ': ' + q : ''); };
     for (const g of sh.groups) {
-      const items = g.items.filter(e => !week.ticks[e.key]);
+      const items = g.items.filter(e => !e.done);
       if (items.length) { L.push(g.title); items.forEach(e => L.push(line(e))); L.push(''); }
     }
-    const late = sh.late.filter(e => !week.ticks[e.key]);
+    const late = sh.late.filter(e => !e.done);
     if (late.length) { L.push('Купить позже, свежим'); late.forEach(e => L.push(line(e) + ', к ' + DOW_TO[C.dow(C.addDays(start, e.late))])); L.push(''); }
     return L.join('\n').trim();
   }
@@ -1888,7 +1944,7 @@ const Core = (() => {
         ${DOW_S.map((d, i) => chip('ws' + i, 'ws', i, state.ws === i, d)).join('')}
       </div><p class="hint">В этот день начинается новое меню. Список покупок на него готов за два дня.</p></fieldset>
       <p class="hint">Ритм готовки: обед и ужин по очереди, каждое блюдо на два дня. В первый день недели готовок две, в остальные по одной.</p>
-      <p class="hint">Если поменять ограничения или первый день, меню этой и следующей недели соберётся заново, отметки в списке сбросятся.</p>
+      <p class="hint">Если поменять ограничения или первый день, меню этой и следующей недели соберётся заново. Купленное останется отмеченным, а список покажет, что докупить.</p>
       <p class="hint">Продукты и сезоны подобраны под супермаркеты Сербии. ${sync}</p></div>`;
   }
   function refreshSettings() {
@@ -1898,8 +1954,15 @@ const Core = (() => {
     const el = id && document.getElementById(id);
     (el && !el.disabled ? el : $('#sheetClose')).focus({ preventScroll: true });
   }
+  const weekKey = off => C.ymd(C.addDays(C.weekStart(now(), state.ws), 7 * off));
   function dropWeeks() {
-    for (const off of [0, 1]) delete state.weeks[C.ymd(C.addDays(C.weekStart(now(), state.ws), 7 * off))];
+    for (const off of [0, 1]) delete state.weeks[weekKey(off)];
+  }
+  // меню этой и следующей недели собираем заново; что уже куплено, остаётся отмеченным
+  function rebuildWeeks(change) {
+    const kept = [0, 1].map(off => { const w = state.weeks[weekKey(off)]; return w ? w.ticks : {}; });
+    dropWeeks(); change(); dropWeeks();
+    kept.forEach((ticks, off) => { if (Object.keys(ticks).length) weekCtx(off).week.ticks = ticks; });
   }
   function changeSetting(act, v) {
     if (act === 'people') {
@@ -1908,11 +1971,11 @@ const Core = (() => {
       state.people = p;
     } else if (act === 'no') {
       if (!has(state.no, v)) return;
-      dropWeeks(); state.no[v] = !state.no[v];
+      rebuildWeeks(() => { state.no[v] = !state.no[v]; });
     } else if (act === 'ws') {
       const w = Number(v);
       if (w === state.ws || !(w >= 0 && w <= 6)) return;
-      dropWeeks(); state.ws = w; dropWeeks();
+      rebuildWeeks(() => { state.ws = w; });
       sel.week = 0; sel.list = todayIndex() >= 5 ? 1 : 0;
     }
     touch(); render(); refreshSettings();
@@ -1994,7 +2057,7 @@ const Core = (() => {
       const { start, key, week } = weekCtx(Number(el.dataset.w));
       week.rr = (week.rr + 1) % 1000;
       week.slots = C.generate(genOpts(key, start, week.rr));
-      week.ticks = {}; week.b = BASE;
+      week.b = BASE; // отметки не трогаем: купленное остаётся купленным
       touch(); render();
       const b = $('#reroll'); if (b) b.focus();
     } else if (a === 'copy') copyList(el);
@@ -2006,7 +2069,11 @@ const Core = (() => {
     if (!el || !el.matches || !el.matches('input[data-tick]') || !state) return;
     const w = state.weeks[el.dataset.wk];
     if (!w) return;
-    if (el.checked) w.ticks[el.dataset.tick] = true; else delete w.ticks[el.dataset.tick];
+    // amt — сколько станет куплено с этой отметкой, had — сколько было куплено до неё
+    const k = el.dataset.tick, amt = Number(el.dataset.amt), had = Number(el.dataset.had);
+    if (el.checked) w.ticks[k] = amt >= 0 ? amt : 0;
+    else if (el.dataset.had !== undefined && had >= 0) w.ticks[k] = had;
+    else delete w.ticks[k];
     touch(); updateProgress();
   }
   function start() {
