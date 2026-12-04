@@ -276,134 +276,172 @@ button.mrow { cursor: pointer; }
   </div>
 </div>
 <script>
+// ───────── Виды продуктов ─────────
+// Что это за еда: по видам продукты объединяются в группы, которые человек ест или не ест.
+// id: [название, родитель]. Вид — не отдел магазина: яйца лежат в молочном отделе, но молочным не являются.
+const RAW_KIND = {
+  meat:     ['Мясо и птица'],
+  pork:     ['Свинина', 'meat'],
+  beef:     ['Говядина', 'meat'],
+  chicken:  ['Курица', 'meat'],
+  turkey:   ['Индейка', 'meat'],
+  fish:     ['Рыба'],
+  egg:      ['Яйца'],
+  dairy:    ['Молочное'],
+  cheese:   ['Сыр', 'dairy'],
+  veg:      ['Овощи'],
+  cabbage:  ['Капуста', 'veg'],
+  onion:    ['Лук', 'veg'],
+  potato:   ['Картофель', 'veg'],
+  tomato:   ['Помидоры и томаты', 'veg'],
+  pepper:   ['Сладкий перец', 'veg'],
+  leafy:    ['Шпинат и блитва', 'veg'],
+  herb:     ['Зелень'],
+  mushroom: ['Грибы'],
+  legume:   ['Бобовые'],
+  bean:     ['Фасоль', 'legume'],
+  fruit:    ['Фрукты и ягоды'],
+  nut:      ['Орехи'],
+  grain:    ['Крупы и мучное'],
+  pasta:    ['Макароны', 'grain'],
+  bread:    ['Хлеб', 'grain'],
+  other:    ['Приправы и прочее'],
+};
+
 // ───────── Продукты ─────────
-// id: [название, как написано на ценнике в Сербии, отдел, единица, опции]
-// m — месяцы сезона (для свежего сезонного), per — скоропортящееся
+// Справочник: одна строка — одна позиция в магазине, id нигде не повторяется.
+// id: [название, как написано на ценнике в Сербии, отдел магазина, единица, вид, опции]
+// единица: g, ml, pc — штуки, clove — зубчики (покупаем головками), bunch — пучки, can — банки,
+//   tbsp — столовые ложки (в магазине это упаковка), x — без количества
+// вид — id из RAW_KIND; у составного продукта несколько через «+» (смешанный фарш: pork+beef)
+// опции: m — месяцы сезона (для свежего сезонного), per — скоропортящееся,
+//   alt — на что меняем продукт, когда его не едят, а рецепт замену допускает
 const RAW_ING = {
   // овощи и зелень
-  luk:        ['Лук репчатый', 'crni luk', 'veg', 'pc'],
-  beliluk:    ['Чеснок', 'beli luk', 'veg', 'clove'],
-  sargarepa:  ['Морковь', 'šargarepa', 'veg', 'pc'],
-  krompir:    ['Картофель', 'krompir', 'veg', 'g'],
-  kupus:      ['Капуста белокочанная', 'kupus', 'veg', 'g'],
-  kkglavica:  ['Квашеная капуста, целый кочан', 'kiseli kupus, glavica', 'veg', 'pc', { m: '10-4' }],
-  kkrezani:   ['Квашеная капуста, резаная', 'kiseli kupus, rezani', 'veg', 'g', { m: '10-4' }],
-  cvekla:     ['Свёкла', 'cvekla', 'veg', 'g', { m: '9-4' }],
-  praziluk:   ['Лук-порей', 'praziluk', 'veg', 'pc', { m: '9-3' }],
-  kelj:       ['Савойская капуста', 'kelj', 'veg', 'g', { m: '10-3' }],
-  spanac:     ['Шпинат, свежий', 'spanać', 'veg', 'g', { m: '3-5', per: 1 }],
-  mladiluk:   ['Зелёный лук', 'mladi luk', 'veg', 'bunch', { m: '3-6', per: 1 }],
-  rotkvice:   ['Редис', 'rotkvice', 'veg', 'bunch', { m: '3-6', per: 1 }],
-  mladikupus: ['Молодая капуста', 'mladi kupus', 'veg', 'g', { m: '5-6' }],
-  mladikrompir: ['Молодой картофель', 'mladi krompir', 'veg', 'g', { m: '5-7' }],
-  paradajz:   ['Помидоры', 'paradajz', 'veg', 'g', { m: '6-10' }],
-  paprika:    ['Перец сладкий', 'paprika babura', 'veg', 'pc', { m: '6-10' }],
-  patlidzan:  ['Баклажаны', 'plavi patlidžan', 'veg', 'pc', { m: '7-10' }],
-  tikvica:    ['Кабачки', 'tikvice', 'veg', 'pc', { m: '5-10' }],
-  krastavac:  ['Огурцы', 'krastavac', 'veg', 'pc', { m: '5-9' }],
-  boranija:   ['Стручковая фасоль, свежая или замороженная', 'boranija', 'veg', 'g'],
-  bundeva:    ['Тыква', 'bundeva', 'veg', 'g', { m: '9-1' }],
-  karfiol:    ['Цветная капуста', 'karfiol', 'veg', 'g', { m: '9-12' }],
-  blitva:     ['Блитва или шпинат, можно замороженный', 'blitva / spanać', 'veg', 'g', { per: 1 }],
-  sampinjoni: ['Шампиньоны', 'šampinjoni', 'veg', 'g', { per: 1 }],
-  zelen:      ['Коренья для супа, набор', 'veza zeleni', 'veg', 'pc'],
-  persun:     ['Петрушка', 'peršun', 'veg', 'bunch'],
-  mirodjija:  ['Укроп', 'mirođija', 'veg', 'bunch', { m: '5-9' }],
-  limun:      ['Лимон', 'limun', 'veg', 'pc'],
-  jabuka:     ['Яблоки', 'jabuke', 'veg', 'pc', { m: '9-4' }],
-  kruska:     ['Груши', 'kruške', 'veg', 'pc', { m: '8-10' }],
-  sljive:     ['Сливы', 'šljive', 'veg', 'g', { m: '8-9', per: 1 }],
-  breskva:    ['Персики', 'breskve', 'veg', 'pc', { m: '7-8', per: 1 }],
-  maline:     ['Малина', 'maline', 'veg', 'g', { m: '6-7', per: 1 }],
-  jagode:     ['Клубника', 'jagode', 'veg', 'g', { m: '5-6', per: 1 }],
+  luk:        ['Лук репчатый', 'crni luk', 'veg', 'pc', 'onion'],
+  beliluk:    ['Чеснок', 'beli luk', 'veg', 'clove', 'veg'],
+  sargarepa:  ['Морковь', 'šargarepa', 'veg', 'pc', 'veg'],
+  krompir:    ['Картофель', 'krompir', 'veg', 'g', 'potato'],
+  kupus:      ['Капуста белокочанная', 'kupus', 'veg', 'g', 'cabbage'],
+  kkglavica:  ['Квашеная капуста, целый кочан', 'kiseli kupus, glavica', 'veg', 'pc', 'cabbage', { m: '10-4' }],
+  kkrezani:   ['Квашеная капуста, резаная', 'kiseli kupus, rezani', 'veg', 'g', 'cabbage', { m: '10-4' }],
+  cvekla:     ['Свёкла', 'cvekla', 'veg', 'g', 'veg', { m: '9-4' }],
+  praziluk:   ['Лук-порей', 'praziluk', 'veg', 'pc', 'onion', { m: '9-3' }],
+  kelj:       ['Савойская капуста', 'kelj', 'veg', 'g', 'cabbage', { m: '10-3' }],
+  spanac:     ['Шпинат, свежий', 'spanać', 'veg', 'g', 'leafy', { m: '3-5', per: 1 }],
+  mladiluk:   ['Зелёный лук', 'mladi luk', 'veg', 'bunch', 'onion', { m: '3-6', per: 1 }],
+  rotkvice:   ['Редис', 'rotkvice', 'veg', 'bunch', 'veg', { m: '3-6', per: 1 }],
+  mladikupus: ['Молодая капуста', 'mladi kupus', 'veg', 'g', 'cabbage', { m: '5-6' }],
+  mladikrompir: ['Молодой картофель', 'mladi krompir', 'veg', 'g', 'potato', { m: '5-7' }],
+  paradajz:   ['Помидоры', 'paradajz', 'veg', 'g', 'tomato', { m: '6-10' }],
+  paprika:    ['Перец сладкий', 'paprika babura', 'veg', 'pc', 'pepper', { m: '6-10' }],
+  patlidzan:  ['Баклажаны', 'plavi patlidžan', 'veg', 'pc', 'veg', { m: '7-10' }],
+  tikvica:    ['Кабачки', 'tikvice', 'veg', 'pc', 'veg', { m: '5-10' }],
+  krastavac:  ['Огурцы', 'krastavac', 'veg', 'pc', 'veg', { m: '5-9' }],
+  boranija:   ['Стручковая фасоль, свежая или замороженная', 'boranija', 'veg', 'g', 'legume'],
+  bundeva:    ['Тыква', 'bundeva', 'veg', 'g', 'veg', { m: '9-1' }],
+  karfiol:    ['Цветная капуста', 'karfiol', 'veg', 'g', 'veg', { m: '9-12' }],
+  blitva:     ['Блитва или шпинат, можно замороженный', 'blitva / spanać', 'veg', 'g', 'leafy', { per: 1 }],
+  sampinjoni: ['Шампиньоны', 'šampinjoni', 'veg', 'g', 'mushroom', { per: 1 }],
+  zelen:      ['Коренья для супа, набор', 'veza zeleni', 'veg', 'pc', 'veg'],
+  persun:     ['Петрушка', 'peršun', 'veg', 'bunch', 'herb'],
+  mirodjija:  ['Укроп', 'mirođija', 'veg', 'bunch', 'herb', { m: '5-9' }],
+  limun:      ['Лимон', 'limun', 'veg', 'pc', 'fruit'],
+  jabuka:     ['Яблоки', 'jabuke', 'veg', 'pc', 'fruit', { m: '9-4' }],
+  kruska:     ['Груши', 'kruške', 'veg', 'pc', 'fruit', { m: '8-10' }],
+  sljive:     ['Сливы', 'šljive', 'veg', 'g', 'fruit', { m: '8-9', per: 1 }],
+  breskva:    ['Персики', 'breskve', 'veg', 'pc', 'fruit', { m: '7-8', per: 1 }],
+  maline:     ['Малина', 'maline', 'veg', 'g', 'fruit', { m: '6-7', per: 1 }],
+  jagode:     ['Клубника', 'jagode', 'veg', 'g', 'fruit', { m: '5-6', per: 1 }],
   // мясо и птица
-  mleveno:    ['Фарш смешанный', 'mleveno meso, mešano', 'meat', 'g', { per: 1 }],
-  junmleveno: ['Фарш говяжий', 'mleveno juneće meso', 'meat', 'g', { per: 1 }],
-  junetina:   ['Говядина для тушения', 'junetina za gulaš', 'meat', 'g', { per: 1 }],
-  svinjetina: ['Свинина, лопатка или шея', 'svinjska plećka / vrat', 'meat', 'g', { per: 1 }],
-  vrat:       ['Свиная шея ломтями', 'svinjski vrat, šnicle', 'meat', 'g', { per: 1 }],
-  dimrebra:   ['Копчёные свиные рёбра', 'dimljena rebra', 'meat', 'g'],
-  slanina:    ['Бекон копчёный', 'dimljena slanina', 'meat', 'g'],
-  kobasice:   ['Колбаски для жарки', 'kobasice za pečenje', 'meat', 'g'],
-  sunka:      ['Ветчина нарезанная', 'šunka', 'meat', 'g'],
-  pljeskavice:['Плескавицы готовые', 'pljeskavice', 'meat', 'pc', { per: 1 }],
-  batak:      ['Куриные бёдра и голени', 'pileći bataci i karabataci', 'meat', 'g', { per: 1 }],
-  pilfile:    ['Куриное филе', 'pileći file', 'meat', 'g', { per: 1 }],
-  curfile:    ['Филе индейки', 'ćureći file', 'meat', 'g', { per: 1 }],
+  mleveno:    ['Фарш смешанный', 'mleveno meso, mešano', 'meat', 'g', 'pork+beef', { per: 1, alt: 'junmleveno' }],
+  junmleveno: ['Фарш говяжий', 'mleveno juneće meso', 'meat', 'g', 'beef', { per: 1 }],
+  junetina:   ['Говядина для тушения', 'junetina za gulaš', 'meat', 'g', 'beef', { per: 1 }],
+  svinjetina: ['Свинина, лопатка или шея', 'svinjska plećka / vrat', 'meat', 'g', 'pork', { per: 1 }],
+  vrat:       ['Свиная шея ломтями', 'svinjski vrat, šnicle', 'meat', 'g', 'pork', { per: 1 }],
+  dimrebra:   ['Копчёные свиные рёбра', 'dimljena rebra', 'meat', 'g', 'pork'],
+  slanina:    ['Бекон копчёный', 'dimljena slanina', 'meat', 'g', 'pork'],
+  kobasice:   ['Колбаски для жарки', 'kobasice za pečenje', 'meat', 'g', 'pork'],
+  sunka:      ['Ветчина нарезанная', 'šunka', 'meat', 'g', 'pork'],
+  pljeskavice:['Плескавицы готовые', 'pljeskavice', 'meat', 'pc', 'pork+beef', { per: 1 }],
+  batak:      ['Куриные бёдра и голени', 'pileći bataci i karabataci', 'meat', 'g', 'chicken', { per: 1 }],
+  pilfile:    ['Куриное филе', 'pileći file', 'meat', 'g', 'chicken', { per: 1 }],
+  curfile:    ['Филе индейки', 'ćureći file', 'meat', 'g', 'turkey', { per: 1 }],
   // рыба
-  oslic:      ['Хек, филе замороженное', 'oslić, file', 'fish', 'g'],
-  pastrmka:   ['Форель потрошёная', 'pastrmka', 'fish', 'pc', { per: 1 }],
-  skusa:      ['Скумбрия', 'skuša', 'fish', 'g', { per: 1 }],
+  oslic:      ['Хек, филе замороженное', 'oslić, file', 'fish', 'g', 'fish'],
+  pastrmka:   ['Форель потрошёная', 'pastrmka', 'fish', 'pc', 'fish', { per: 1 }],
+  skusa:      ['Скумбрия', 'skuša', 'fish', 'g', 'fish', { per: 1 }],
   // молочное и яйца
-  jaja:       ['Яйца', 'jaja', 'dairy', 'pc'],
-  mleko:      ['Молоко', 'mleko', 'dairy', 'ml'],
-  kpavlaka:   ['Сметана', 'kisela pavlaka', 'dairy', 'g'],
-  pavlakakuv: ['Сливки для готовки', 'pavlaka za kuvanje', 'dairy', 'ml'],
-  jogurt:     ['Йогурт питьевой', 'jogurt', 'dairy', 'ml'],
-  kefir:      ['Кефир', 'kefir', 'dairy', 'ml'],
-  belisir:    ['Белый сыр вроде феты', 'beli sir / feta', 'dairy', 'g'],
-  sitansir:   ['Творог зернистый', 'sitan sir', 'dairy', 'g'],
-  kackavalj:  ['Твёрдый сыр', 'kačkavalj', 'dairy', 'g'],
-  parmezan:   ['Пармезан или грана падано', 'parmezan / grana padano', 'dairy', 'g'],
-  kajmak:     ['Каймак', 'kajmak', 'dairy', 'g'],
-  puter:      ['Сливочное масло', 'puter', 'dairy', 'g'],
-  kore:       ['Тесто фило, коры для питы', 'kore za pitu', 'dairy', 'g'],
+  jaja:       ['Яйца', 'jaja', 'dairy', 'pc', 'egg'],
+  mleko:      ['Молоко', 'mleko', 'dairy', 'ml', 'dairy'],
+  kpavlaka:   ['Сметана', 'kisela pavlaka', 'dairy', 'g', 'dairy'],
+  pavlakakuv: ['Сливки для готовки', 'pavlaka za kuvanje', 'dairy', 'ml', 'dairy'],
+  jogurt:     ['Йогурт питьевой', 'jogurt', 'dairy', 'ml', 'dairy'],
+  kefir:      ['Кефир', 'kefir', 'dairy', 'ml', 'dairy'],
+  belisir:    ['Белый сыр вроде феты', 'beli sir / feta', 'dairy', 'g', 'cheese'],
+  sitansir:   ['Творог зернистый', 'sitan sir', 'dairy', 'g', 'dairy'],
+  kackavalj:  ['Твёрдый сыр', 'kačkavalj', 'dairy', 'g', 'cheese'],
+  parmezan:   ['Пармезан или грана падано', 'parmezan / grana padano', 'dairy', 'g', 'cheese'],
+  kajmak:     ['Каймак', 'kajmak', 'dairy', 'g', 'dairy'],
+  puter:      ['Сливочное масло', 'puter', 'dairy', 'g', 'dairy'],
+  kore:       ['Тесто фило, коры для питы', 'kore za pitu', 'dairy', 'g', 'grain'],
   // бакалея
-  pirinac:    ['Рис', 'pirinač', 'groc', 'g'],
-  spagete:    ['Спагетти', 'špagete', 'groc', 'g'],
-  makarone:   ['Макароны, пенне или фузилли', 'makarone', 'groc', 'g'],
-  heljda:     ['Гречка', 'heljda', 'groc', 'g'],
-  palenta:    ['Кукурузная крупа', 'palenta', 'groc', 'g'],
-  rezanci:    ['Лапша для супа', 'rezanci za supu', 'groc', 'g'],
-  ovsene:     ['Овсяные хлопья', 'ovsene pahuljice', 'groc', 'g'],
-  musli:      ['Мюсли', 'musli', 'groc', 'g'],
-  griz:       ['Манная крупа', 'pšenični griz', 'groc', 'g'],
-  orasi:      ['Грецкие орехи', 'orasi', 'groc', 'g'],
-  pasulj:     ['Фасоль белая сухая', 'beli pasulj, tetovac', 'groc', 'g'],
-  socivo:     ['Чечевица красная', 'crveno sočivo', 'groc', 'g'],
-  leblebije:  ['Нут консервированный', 'leblebije, konzerva', 'groc', 'can'],
-  crvpasulj:  ['Фасоль красная консервированная', 'crveni pasulj, konzerva', 'groc', 'can'],
-  kukuruz:    ['Кукуруза консервированная', 'kukuruz šećerac', 'groc', 'can'],
-  pelat:      ['Томаты консервированные', 'paradajz pelat', 'groc', 'can'],
-  pasirani:   ['Томатная пассата', 'pasirani paradajz', 'groc', 'ml'],
-  pire:       ['Томатная паста', 'paradajz pire', 'groc', 'tbsp'],
-  tuna:       ['Тунец консервированный', 'tunjevina, komadi', 'groc', 'can'],
-  masline:    ['Маслины без косточек', 'masline', 'groc', 'g'],
-  kokos:      ['Кокосовое молоко', 'kokosovo mleko', 'groc', 'can'],
-  ajvar:      ['Айвар', 'ajvar', 'groc', 'x'],
-  kiselikrast: ['Огурцы солёные', 'kiseli krastavci', 'groc', 'x'],
-  dzem:       ['Джем', 'džem', 'groc', 'x'],
-  prasak:     ['Разрыхлитель', 'prašak za pecivo', 'groc', 'x'],
-  prezle:     ['Панировочные сухари', 'prezle', 'groc', 'tbsp'],
-  kari:       ['Карри, приправа', 'kari', 'groc', 'tbsp'],
-  kumin:      ['Зира молотая', 'kumin', 'groc', 'tbsp'],
-  soja:       ['Соевый соус', 'soja sos', 'groc', 'tbsp'],
+  pirinac:    ['Рис', 'pirinač', 'groc', 'g', 'grain'],
+  spagete:    ['Спагетти', 'špagete', 'groc', 'g', 'pasta'],
+  makarone:   ['Макароны, пенне или фузилли', 'makarone', 'groc', 'g', 'pasta'],
+  heljda:     ['Гречка', 'heljda', 'groc', 'g', 'grain'],
+  palenta:    ['Кукурузная крупа', 'palenta', 'groc', 'g', 'grain'],
+  rezanci:    ['Лапша для супа', 'rezanci za supu', 'groc', 'g', 'pasta'],
+  ovsene:     ['Овсяные хлопья', 'ovsene pahuljice', 'groc', 'g', 'grain'],
+  musli:      ['Мюсли', 'musli', 'groc', 'g', 'grain'],
+  griz:       ['Манная крупа', 'pšenični griz', 'groc', 'g', 'grain'],
+  orasi:      ['Грецкие орехи', 'orasi', 'groc', 'g', 'nut'],
+  pasulj:     ['Фасоль белая сухая', 'beli pasulj, tetovac', 'groc', 'g', 'bean'],
+  socivo:     ['Чечевица красная', 'crveno sočivo', 'groc', 'g', 'legume'],
+  leblebije:  ['Нут консервированный', 'leblebije, konzerva', 'groc', 'can', 'legume'],
+  crvpasulj:  ['Фасоль красная консервированная', 'crveni pasulj, konzerva', 'groc', 'can', 'bean'],
+  kukuruz:    ['Кукуруза консервированная', 'kukuruz šećerac', 'groc', 'can', 'veg'],
+  pelat:      ['Томаты консервированные', 'paradajz pelat', 'groc', 'can', 'tomato'],
+  pasirani:   ['Томатная пассата', 'pasirani paradajz', 'groc', 'ml', 'tomato'],
+  pire:       ['Томатная паста', 'paradajz pire', 'groc', 'tbsp', 'tomato'],
+  tuna:       ['Тунец консервированный', 'tunjevina, komadi', 'groc', 'can', 'fish'],
+  masline:    ['Маслины без косточек', 'masline', 'groc', 'g', 'veg'],
+  kokos:      ['Кокосовое молоко', 'kokosovo mleko', 'groc', 'can', 'other'],
+  ajvar:      ['Айвар', 'ajvar', 'groc', 'x', 'pepper'],
+  kiselikrast: ['Огурцы солёные', 'kiseli krastavci', 'groc', 'x', 'veg'],
+  dzem:       ['Джем', 'džem', 'groc', 'x', 'other'],
+  prasak:     ['Разрыхлитель', 'prašak za pecivo', 'groc', 'x', 'other'],
+  prezle:     ['Панировочные сухари', 'prezle', 'groc', 'tbsp', 'grain'],
+  kari:       ['Карри, приправа', 'kari', 'groc', 'tbsp', 'other'],
+  kumin:      ['Зира молотая', 'kumin', 'groc', 'tbsp', 'other'],
+  soja:       ['Соевый соус', 'soja sos', 'groc', 'tbsp', 'other'],
   // заморозка и хлеб
-  grasak:     ['Горошек замороженный', 'grašak, smrznuti', 'froz', 'g'],
-  hleb:       ['Хлеб', 'hleb', 'bread', 'x', { per: 1 }],
-  lepinje:    ['Лепиньи', 'lepinje', 'bread', 'pc', { per: 1 }],
+  grasak:     ['Горошек замороженный', 'grašak, smrznuti', 'froz', 'g', 'legume'],
+  hleb:       ['Хлеб', 'hleb', 'bread', 'x', 'bread', { per: 1 }],
+  lepinje:    ['Лепиньи', 'lepinje', 'bread', 'pc', 'bread', { per: 1 }],
   // запасы: в список покупок не попадают
-  ulje:       ['растительное масло', 'ulje', 'pantry', 'x'],
-  biber:      ['чёрный перец', 'biber', 'pantry', 'x'],
-  aleva:      ['молотая паприка', 'aleva paprika', 'pantry', 'tbsp'],
-  lovor:      ['лавровый лист', 'lovor', 'pantry', 'x'],
-  brasno:     ['мука', 'brašno', 'pantry', 'tbsp'],
-  sirce:      ['уксус', 'sirće', 'pantry', 'tbsp'],
-  origano:    ['орегано', 'origano', 'pantry', 'x'],
-  secer:      ['сахар', 'šećer', 'pantry', 'x'],
-  med:        ['мёд', 'med', 'pantry', 'x'],
-  cimet:      ['корица', 'cimet', 'pantry', 'x'],
+  ulje:       ['растительное масло', 'ulje', 'pantry', 'x', 'other'],
+  biber:      ['чёрный перец', 'biber', 'pantry', 'x', 'other'],
+  aleva:      ['молотая паприка', 'aleva paprika', 'pantry', 'tbsp', 'other'],
+  lovor:      ['лавровый лист', 'lovor', 'pantry', 'x', 'other'],
+  brasno:     ['мука', 'brašno', 'pantry', 'tbsp', 'grain'],
+  sirce:      ['уксус', 'sirće', 'pantry', 'tbsp', 'other'],
+  origano:    ['орегано', 'origano', 'pantry', 'x', 'other'],
+  secer:      ['сахар', 'šećer', 'pantry', 'x', 'other'],
+  med:        ['мёд', 'med', 'pantry', 'x', 'other'],
+  cimet:      ['корица', 'cimet', 'pantry', 'x', 'other'],
 };
 
 // ───────── Блюда ─────────
 // Количества — на 4 порции (2 едока × 2 дня). k: 2 — блюдо на два дня, 1 — быстрое на один раз.
 // meal: 'B' — завтрак (slow — для выходных). Супы (тег soup) ставятся только на обед.
 // t — всего минут, a — из них у плиты. m — месяцы, когда блюдо уместно. long — только на выходные.
-// beefok — свинина только в фарше, при «без свинины» берём говяжий.
-// tags — что не должно повторяться в одной неделе (первый тег — основа блюда). x — что содержит.
+// beefok — свинина только в фарше, при «без свинины» берём говяжий (замена записана у продукта: alt).
+// tags — что не должно повторяться в одной неделе (первый тег — основа блюда).
+// Что блюдо содержит (мясо, рыбу, молочное…), отдельно не пишем: это следует из видов его продуктов.
 const RAW_DISH = [
   { id: 'sarma', n: 'Сарма', sub: 'голубцы из квашеной капусты с копчёными рёбрами', sr: 'sarma',
-    k: 2, t: 180, a: 40, m: '11-3', long: 1, tags: ['mince', 'kupus'], x: ['pork', 'beef'],
+    k: 2, t: 180, a: 40, m: '11-3', long: 1, tags: ['mince', 'kupus'],
     ing: [['kkglavica', 1], ['mleveno', 600], ['pirinac', 100], ['luk', 2], ['dimrebra', 300], ['beliluk', 2], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
     steps: [
       'Лук мелко нарезать и обжарить до мягкости. Добавить фарш, через 5 минут рис, паприку и перец. Солить осторожно: капуста солёная.',
@@ -415,7 +453,7 @@ const RAW_DISH = [
     keep: 'На второй день сарма вкуснее. Греть прямо в кастрюле на слабом огне, подлив немного воды.' },
 
   { id: 'podvarak', n: 'Подварак с курицей', sub: 'квашеная капуста, запечённая с куриными бёдрами', sr: 'podvarak',
-    k: 2, t: 80, a: 25, m: '10-4', tags: ['chicken', 'kupus'], x: ['poultry'],
+    k: 2, t: 80, a: 25, m: '10-4', tags: ['chicken', 'kupus'],
     ing: [['kkrezani', 1000], ['batak', 1000], ['luk', 2], ['beliluk', 3], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
     steps: [
       'Капусту отжать, очень кислую промыть. Лук полукольцами обжарить до золотистого, добавить капусту, паприку и перец, тушить 15 минут.',
@@ -426,7 +464,7 @@ const RAW_DISH = [
     keep: 'Разогревать в духовке или на сковороде под крышкой.' },
 
   { id: 'pasulj', n: 'Пасуль', sub: 'густой суп из белой фасоли с копчёными рёбрами', sr: 'pasulj',
-    k: 2, t: 120, a: 25, m: '10-4', long: 1, tags: ['beans', 'soup'], x: ['pork'],
+    k: 2, t: 120, a: 25, m: '10-4', long: 1, tags: ['beans', 'soup'],
     prep: 'Замочить фасоль в холодной воде на ночь.',
     ing: [['pasulj', 400], ['dimrebra', 500], ['luk', 2], ['sargarepa', 2], ['beliluk', 4], ['aleva', 1], ['brasno', 1], ['lovor'], ['ulje'], ['hleb']],
     steps: [
@@ -438,7 +476,7 @@ const RAW_DISH = [
     keep: 'За ночь суп загустеет. При разогреве добавить немного воды.' },
 
   { id: 'prebranac', n: 'Пребранац', sub: 'фасоль, запечённая с луком и паприкой', sr: 'prebranac',
-    k: 2, t: 130, a: 30, m: '9-5', long: 1, tags: ['beans'], x: [],
+    k: 2, t: 130, a: 30, m: '9-5', long: 1, tags: ['beans'],
     prep: 'Замочить фасоль в холодной воде на ночь.',
     ing: [['pasulj', 500], ['luk', 5], ['beliluk', 4], ['aleva', 2], ['lovor'], ['biber'], ['ulje'], ['hleb']],
     steps: [
@@ -450,7 +488,7 @@ const RAW_DISH = [
     keep: 'Хорош и холодным. Греть в духовке или на сковороде.' },
 
   { id: 'gulas', n: 'Гуляш', sub: 'из говядины, с макаронами', sr: 'juneći gulaš',
-    k: 2, t: 150, a: 30, m: '9-5', long: 1, tags: ['beef', 'pasta'], x: ['beef'],
+    k: 2, t: 150, a: 30, m: '9-5', long: 1, tags: ['beef', 'pasta'],
     ing: [['junetina', 800], ['luk', 4], ['sargarepa', 2], ['pire', 2], ['makarone', 400], ['aleva', 2], ['lovor'], ['biber'], ['ulje']],
     steps: [
       'Лук мелко нарезать, его должно быть много. Томить в масле 10–15 минут до прозрачности.',
@@ -461,7 +499,7 @@ const RAW_DISH = [
     keep: 'Соус греть на плите. Макароны сварить свежие, это 10 минут.' },
 
   { id: 'paprikas', n: 'Куриный паприкаш', sub: 'с картофелем', sr: 'pileći paprikaš',
-    k: 2, t: 60, a: 20, m: 'all', tags: ['chicken', 'potato'], x: ['poultry'],
+    k: 2, t: 60, a: 20, m: 'all', tags: ['chicken', 'potato'],
     ing: [['batak', 900], ['krompir', 800], ['luk', 2], ['sargarepa', 2], ['pire', 1], ['persun', 0.5], ['aleva', 1], ['lovor'], ['biber'], ['ulje']],
     steps: [
       'Лук и морковь мелко нарезать и обжарить 5 минут. Добавить курицу, обжарить со всех сторон.',
@@ -472,7 +510,7 @@ const RAW_DISH = [
     keep: 'Греть на плите. Если загустел, добавить воды.' },
 
   { id: 'musaka_k', n: 'Мусака с картофелем', sub: 'картофель и фарш под яичной заливкой', sr: 'musaka od krompira',
-    k: 2, t: 90, a: 30, m: 'all', tags: ['mince', 'potato'], x: ['pork', 'beef'], beefok: 1,
+    k: 2, t: 90, a: 30, m: 'all', tags: ['mince', 'potato'], beefok: 1,
     ing: [['krompir', 1200], ['mleveno', 500], ['luk', 2], ['jaja', 3], ['mleko', 300], ['kpavlaka', 200], ['biber'], ['ulje']],
     steps: [
       'Лук мелко нарезать и обжарить, добавить фарш и жарить до рассыпчатости. Посолить, поперчить.',
@@ -483,7 +521,7 @@ const RAW_DISH = [
     keep: 'Разогревать порциями в духовке или микроволновке.' },
 
   { id: 'musaka_p', n: 'Мусака с баклажанами', sub: 'баклажаны, фарш и помидоры под сыром', sr: 'musaka od patlidžana',
-    k: 2, t: 90, a: 40, m: '7-10', tags: ['mince', 'eggplant'], x: ['pork', 'beef'], beefok: 1,
+    k: 2, t: 90, a: 40, m: '7-10', tags: ['mince', 'eggplant'], beefok: 1,
     ing: [['patlidzan', 3], ['mleveno', 500], ['paradajz', 500], ['luk', 2], ['beliluk', 2], ['jaja', 2], ['kpavlaka', 200], ['kackavalj', 100], ['biber'], ['ulje']],
     steps: [
       'Баклажаны нарезать кружками по сантиметру, посолить, через 15 минут обсушить. Смазать маслом и запечь 15 минут при 220 °C.',
@@ -494,7 +532,7 @@ const RAW_DISH = [
     keep: 'Разогревать порциями в духовке или микроволновке.' },
 
   { id: 'punjene', n: 'Фаршированные перцы', sub: 'с фаршем и рисом, в томатном соусе', sr: 'punjene paprike',
-    k: 2, t: 90, a: 30, m: '7-10', tags: ['mince', 'pepper'], x: ['pork', 'beef'], beefok: 1,
+    k: 2, t: 90, a: 30, m: '7-10', tags: ['mince', 'pepper'], beefok: 1,
     ing: [['paprika', 10], ['mleveno', 600], ['pirinac', 120], ['luk', 2], ['pasirani', 500], ['persun', 0.5], ['aleva', 1], ['biber'], ['ulje']],
     steps: [
       'Лук мелко нарезать и обжарить, добавить фарш, через 5 минут рис, паприку, соль, перец и петрушку.',
@@ -505,7 +543,7 @@ const RAW_DISH = [
     keep: 'Хранить в соусе. Греть на плите под крышкой.' },
 
   { id: 'djuvec', n: 'Джувеч', sub: 'рис со свининой и овощами из духовки', sr: 'đuveč',
-    k: 2, t: 80, a: 30, m: '7-10', tags: ['pork', 'rice', 'pepper'], x: ['pork'],
+    k: 2, t: 80, a: 30, m: '7-10', tags: ['pork', 'rice', 'pepper'],
     ing: [['svinjetina', 600], ['pirinac', 250], ['paprika', 3], ['paradajz', 500], ['luk', 2], ['tikvica', 1], ['sargarepa', 1], ['aleva', 1], ['biber'], ['ulje']],
     steps: [
       'Свинину кубиками обжарить до корочки. Добавить лук, морковь и перец, жарить ещё 5–7 минут.',
@@ -516,7 +554,7 @@ const RAW_DISH = [
     keep: 'При разогреве сбрызнуть водой и накрыть крышкой.' },
 
   { id: 'boranija', n: 'Борания', sub: 'тушёная стручковая фасоль с картофелем', sr: 'boranija',
-    k: 2, t: 50, a: 15, m: '5-10', tags: ['greenbeans'], x: [],
+    k: 2, t: 50, a: 15, m: '5-10', tags: ['greenbeans'],
     ing: [['boranija', 800], ['krompir', 600], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 1], ['persun', 0.5], ['kpavlaka', 200], ['aleva', 1], ['ulje'], ['hleb']],
     steps: [
       'Лук и морковь обжарить 5 минут, добавить чеснок и паприку.',
@@ -527,7 +565,7 @@ const RAW_DISH = [
     keep: 'Греть на плите.' },
 
   { id: 'socivo', n: 'Чорба из чечевицы', sub: 'густой суп из красной чечевицы с томатами', sr: 'čorba od sočiva',
-    k: 2, t: 35, a: 15, m: 'all', tags: ['lentil', 'soup'], x: [],
+    k: 2, t: 35, a: 15, m: 'all', tags: ['lentil', 'soup'],
     ing: [['socivo', 350], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 1], ['limun', 1], ['kumin', 0.5], ['aleva', 1], ['ulje'], ['hleb']],
     steps: [
       'Лук и морковь мелко нарезать и обжарить в масле 5 минут. Добавить чеснок, паприку и зиру.',
@@ -538,7 +576,7 @@ const RAW_DISH = [
     keep: 'В холодильнике суп загустеет. При разогреве разбавить водой.' },
 
   { id: 'leblebije', n: 'Нут с блитвой', sub: 'в томатном соусе, с рисом', sr: 'leblebije sa blitvom',
-    k: 2, t: 35, a: 15, m: 'all', tags: ['chickpea'], x: [],
+    k: 2, t: 35, a: 15, m: 'all', tags: ['chickpea'],
     ing: [['leblebije', 3], ['blitva', 500], ['luk', 2], ['beliluk', 4], ['pelat', 1], ['limun', 1], ['pirinac', 300], ['aleva', 1], ['ulje']],
     steps: [
       'Поставить вариться рис, сразу на оба дня.',
@@ -549,7 +587,7 @@ const RAW_DISH = [
     keep: 'Нут и рис хранить отдельно, греть на плите.' },
 
   { id: 'cili', n: 'Чили из красной фасоли', sub: 'с кукурузой и рисом', sr: '',
-    k: 2, t: 35, a: 15, m: 'all', tags: ['beans', 'rice'], x: [],
+    k: 2, t: 35, a: 15, m: 'all', tags: ['beans', 'rice'],
     ing: [['crvpasulj', 3], ['kukuruz', 1], ['pelat', 2], ['luk', 2], ['beliluk', 3], ['pirinac', 300], ['kumin', 0.5], ['aleva', 1], ['ulje']],
     steps: [
       'Лук обжарить до мягкости, добавить чеснок, паприку и зиру, прогреть минуту.',
@@ -559,7 +597,7 @@ const RAW_DISH = [
     keep: 'Чили и рис хранить отдельно, греть с ложкой воды.' },
 
   { id: 'plov', n: 'Плов', sub: 'со свининой и морковью', sr: '',
-    k: 2, t: 75, a: 30, m: 'all', tags: ['pork', 'rice'], x: ['pork'],
+    k: 2, t: 75, a: 30, m: 'all', tags: ['pork', 'rice'],
     ing: [['svinjetina', 700], ['pirinac', 400], ['sargarepa', 4], ['luk', 3], ['beliluk', 8], ['kumin', 1], ['biber'], ['ulje']],
     steps: [
       'В казане или толстостенной кастрюле сильно разогреть половину стакана масла. Обжарить свинину кубиками до корочки.',
@@ -570,7 +608,7 @@ const RAW_DISH = [
     keep: 'Греть на сковороде под крышкой с ложкой воды.' },
 
   { id: 'borsc', n: 'Борщ', sub: 'с говядиной и сметаной', sr: '',
-    k: 2, t: 120, a: 35, m: '9-4', long: 1, tags: ['beetsoup', 'soup'], x: ['beef'],
+    k: 2, t: 120, a: 35, m: '9-4', long: 1, tags: ['beetsoup', 'soup'],
     ing: [['junetina', 600], ['cvekla', 400], ['kupus', 400], ['krompir', 400], ['sargarepa', 1], ['luk', 1], ['beliluk', 3], ['pire', 2], ['kpavlaka', 200], ['sirce', 1], ['lovor'], ['ulje'], ['hleb']],
     steps: [
       'Говядину залить 2,5 л холодной воды, довести до кипения, снять пену. Варить полтора часа с лавровым листом.',
@@ -581,7 +619,7 @@ const RAW_DISH = [
     keep: 'На второй день борщ вкуснее. Греть, не доводя до бурного кипения.' },
 
   { id: 'cufte', n: 'Тефтели в томате', sub: 'с картофельным пюре', sr: 'ćufte u paradajz sosu',
-    k: 2, t: 60, a: 35, m: 'all', tags: ['mince', 'potato'], x: ['pork', 'beef'], beefok: 1,
+    k: 2, t: 60, a: 35, m: 'all', tags: ['mince', 'potato'], beefok: 1,
     ing: [['mleveno', 700], ['krompir', 1200], ['luk', 1], ['beliluk', 3], ['jaja', 1], ['mleko', 150], ['puter', 50], ['pelat', 2], ['prezle', 4], ['biber'], ['ulje']],
     steps: [
       'Фарш смешать с тёртой луковицей, яйцом, сухарями, солью и перцем. Скатать шарики размером с грецкий орех.',
@@ -592,7 +630,7 @@ const RAW_DISH = [
     keep: 'Тефтели греть в соусе, пюре с ложкой молока.' },
 
   { id: 'bolonjeze', n: 'Болоньезе', sub: 'мясной соус на два дня, спагетти каждый день свежие', sr: '',
-    k: 2, t: 50, a: 20, m: 'all', tags: ['mince', 'pasta'], x: ['pork', 'beef'], beefok: 1,
+    k: 2, t: 50, a: 20, m: 'all', tags: ['mince', 'pasta'], beefok: 1,
     ing: [['mleveno', 600], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pelat', 2], ['spagete', 500], ['parmezan', 80], ['origano'], ['biber'], ['ulje']],
     steps: [
       'Лук и морковь мелко нарезать и обжарить 7–8 минут. Добавить фарш, жарить на сильном огне до рассыпчатости.',
@@ -602,7 +640,7 @@ const RAW_DISH = [
     keep: 'Соус убрать в холодильник. Вторую половину спагетти сварить завтра.' },
 
   { id: 'kupus_sv', n: 'Капуста со свининой', sub: 'тушёная свежая капуста с мясом', sr: 'kupus sa mesom',
-    k: 2, t: 90, a: 25, m: '9-6', tags: ['pork', 'kupus'], x: ['pork'],
+    k: 2, t: 90, a: 25, m: '9-6', tags: ['pork', 'kupus'],
     ing: [['kupus', 1500], ['svinjetina', 700], ['luk', 2], ['sargarepa', 2], ['pire', 2], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Свинину кубиками обжарить до корочки. Добавить лук и морковь, жарить 5 минут.',
@@ -612,7 +650,7 @@ const RAW_DISH = [
     keep: 'Греть на плите.' },
 
   { id: 'briam', n: 'Овощи из духовки', sub: 'баклажаны, кабачки, перец и картофель с белым сыром', sr: '',
-    k: 2, t: 75, a: 25, m: '7-10', tags: ['vegbake', 'eggplant', 'pepper'], x: [],
+    k: 2, t: 75, a: 25, m: '7-10', tags: ['vegbake', 'eggplant', 'pepper'],
     ing: [['patlidzan', 2], ['tikvica', 2], ['paprika', 3], ['krompir', 600], ['paradajz', 600], ['luk', 2], ['beliluk', 4], ['belisir', 300], ['origano'], ['ulje'], ['hleb']],
     steps: [
       'Овощи нарезать крупно, картофель дольками потоньше. Помидоры натереть на тёрке или мелко нарезать.',
@@ -623,7 +661,7 @@ const RAW_DISH = [
     keep: 'Хороши и холодными.' },
 
   { id: 'bundeva', n: 'Тыквенный суп', sub: 'суп-пюре с гренками и белым сыром', sr: 'krem čorba od bundeve',
-    k: 2, t: 45, a: 20, m: '9-1', tags: ['pumpkin', 'soup'], x: [],
+    k: 2, t: 45, a: 20, m: '9-1', tags: ['pumpkin', 'soup'],
     ing: [['bundeva', 1200], ['krompir', 300], ['luk', 2], ['sargarepa', 2], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 200], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Лук обжарить до мягкости. Добавить тыкву, картофель и морковь кубиками, чеснок.',
@@ -634,7 +672,7 @@ const RAW_DISH = [
     keep: 'Гренки завтра сделать свежие.' },
 
   { id: 'zeljanica', n: 'Пита со шпинатом', sub: 'слоёный пирог с зеленью и белым сыром', sr: 'zeljanica',
-    k: 2, t: 70, a: 25, m: 'all', tags: ['pie', 'greens'], x: [],
+    k: 2, t: 70, a: 25, m: 'all', tags: ['pie', 'greens'],
     ing: [['kore', 500], ['blitva', 500], ['belisir', 400], ['jaja', 4], ['jogurt', 700], ['ulje']],
     steps: [
       'Шпинат или блитву нарезать (замороженный разморозить и отжать). Смешать с раскрошенным сыром, тремя яйцами и половиной стакана йогурта.',
@@ -645,7 +683,7 @@ const RAW_DISH = [
     keep: 'Хранить под полотенцем. Хороша холодной, а в духовке согреется за 10 минут.' },
 
   { id: 'krompir_pap', n: 'Картофельный паприкаш', sub: 'постный, с горошком', sr: 'krompir paprikaš',
-    k: 2, t: 45, a: 15, m: 'all', tags: ['potato', 'peas'], x: [],
+    k: 2, t: 45, a: 15, m: 'all', tags: ['potato', 'peas'],
     ing: [['krompir', 1200], ['luk', 2], ['sargarepa', 2], ['beliluk', 2], ['persun', 0.5], ['pire', 1], ['grasak', 300], ['aleva', 2], ['lovor'], ['ulje'], ['hleb']],
     steps: [
       'Лук мелко нарезать и обжарить до золотистого, добавить морковь. Снять с огня, вмешать паприку и томатную пасту.',
@@ -656,7 +694,7 @@ const RAW_DISH = [
     keep: 'Греть на плите, при необходимости добавить воды.' },
 
   { id: 'karfiol', n: 'Макароны с цветной капустой', sub: 'запечённые под сырным соусом', sr: '',
-    k: 2, t: 55, a: 25, m: '9-12', tags: ['pastabake', 'pasta', 'cauli'], x: [],
+    k: 2, t: 55, a: 25, m: '9-12', tags: ['pastabake', 'pasta', 'cauli'],
     ing: [['karfiol', 800], ['makarone', 400], ['mleko', 600], ['puter', 50], ['kackavalj', 250], ['brasno', 2], ['biber']],
     steps: [
       'Цветную капусту разобрать на соцветия. Макароны варить на 2 минуты меньше, чем указано на пачке, за 5 минут до конца добавить к ним капусту. Откинуть.',
@@ -667,7 +705,7 @@ const RAW_DISH = [
     keep: 'Греть в духовке или микроволновке с ложкой молока.' },
 
   { id: 'makarone_sir', n: 'Макароны с сыром', sub: 'запеканка с белым сыром и яйцами', sr: 'makarone sa sirom',
-    k: 2, t: 50, a: 15, m: 'all', tags: ['pastabake', 'pasta'], x: [],
+    k: 2, t: 50, a: 15, m: 'all', tags: ['pastabake', 'pasta'],
     ing: [['makarone', 500], ['belisir', 400], ['jaja', 4], ['kpavlaka', 400], ['mleko', 200], ['puter', 30]],
     steps: [
       'Макароны отварить на 2 минуты меньше, чем указано на пачке. Откинуть, вмешать сливочное масло.',
@@ -677,7 +715,7 @@ const RAW_DISH = [
     keep: 'Хороши и холодными. Греть в духовке или на сковороде.' },
 
   { id: 'grasak', n: 'Горошек с индейкой', sub: 'тушёный, с картофелем и морковью', sr: 'grašak sa mesom',
-    k: 2, t: 45, a: 20, m: 'all', tags: ['turkey', 'peas'], x: ['poultry'],
+    k: 2, t: 45, a: 20, m: 'all', tags: ['turkey', 'peas'],
     ing: [['curfile', 700], ['krompir', 400], ['luk', 2], ['sargarepa', 2], ['persun', 0.5], ['grasak', 800], ['brasno', 1], ['aleva', 0.5], ['biber'], ['ulje']],
     steps: [
       'Индейку кубиками обжарить до золотистого. Добавить лук и морковь, жарить 5 минут.',
@@ -687,7 +725,7 @@ const RAW_DISH = [
     keep: 'Греть на плите.' },
 
   { id: 'bataci', n: 'Курица с картофелем', sub: 'запечённые на одном противне, с капустным салатом', sr: 'bataci sa krompirom',
-    k: 2, t: 70, a: 15, m: 'all', tags: ['chicken', 'potato'], x: ['poultry'],
+    k: 2, t: 70, a: 15, m: 'all', tags: ['chicken', 'potato'],
     ing: [['batak', 1200], ['krompir', 1200], ['kupus', 500], ['luk', 2], ['beliluk', 6], ['aleva', 1], ['sirce', 1], ['biber'], ['ulje']],
     steps: [
       'Картофель нарезать дольками, лук крупно. Смешать на противне с маслом, солью, паприкой и неочищенными зубчиками чеснока.',
@@ -698,7 +736,7 @@ const RAW_DISH = [
     keep: 'Греть в духовке 10–15 минут, кожа снова станет хрустящей. Салат нарезать свежий.' },
 
   { id: 'kari', n: 'Куриное карри', sub: 'на кокосовом молоке, с рисом', sr: '',
-    k: 2, t: 40, a: 20, m: 'all', tags: ['chicken', 'rice'], x: ['poultry'],
+    k: 2, t: 40, a: 20, m: 'all', tags: ['chicken', 'rice'],
     ing: [['pilfile', 700], ['luk', 2], ['beliluk', 3], ['pirinac', 350], ['pelat', 1], ['kokos', 1], ['kari', 2], ['ulje']],
     steps: [
       'Лук обжарить до мягкости, добавить чеснок и карри, прогреть минуту.',
@@ -710,7 +748,7 @@ const RAW_DISH = [
 
   // ───── супы: только на обед ─────
   { id: 'pilsupa', n: 'Куриный суп', sub: 'с лапшой и кореньями', sr: 'pileća supa sa rezancima',
-    k: 2, t: 60, a: 15, m: 'all', tags: ['noodlesoup', 'soup'], x: ['poultry'],
+    k: 2, t: 60, a: 15, m: 'all', tags: ['noodlesoup', 'soup'],
     ing: [['batak', 600], ['zelen', 1], ['luk', 1], ['persun', 0.5], ['rezanci', 120], ['lovor'], ['biber']],
     steps: [
       'Курицу залить двумя литрами холодной воды, довести до кипения, снять пену.',
@@ -721,7 +759,7 @@ const RAW_DISH = [
     keep: 'Бульон хранить без лапши. Завтра довести до кипения и сварить в нём вторую половину лапши.' },
 
   { id: 'frikadelki', n: 'Суп с фрикадельками', sub: 'с картофелем и рисом', sr: '',
-    k: 2, t: 40, a: 20, m: 'all', tags: ['meatballsoup', 'soup'], x: ['pork', 'beef'], beefok: 1,
+    k: 2, t: 40, a: 20, m: 'all', tags: ['meatballsoup', 'soup'], beefok: 1,
     ing: [['mleveno', 400], ['krompir', 400], ['sargarepa', 2], ['luk', 1], ['persun', 0.5], ['pirinac', 60], ['lovor'], ['biber'], ['ulje']],
     steps: [
       'Лук и морковь мелко нарезать и обжарить 5 минут в кастрюле.',
@@ -732,7 +770,7 @@ const RAW_DISH = [
     keep: 'Рис за ночь разбухнет. При разогреве добавить воды.' },
 
   { id: 'sci', n: 'Щи', sub: 'из свежей капусты со свининой', sr: '',
-    k: 2, t: 75, a: 20, m: 'all', tags: ['kupus', 'soup'], x: ['pork'],
+    k: 2, t: 75, a: 20, m: 'all', tags: ['kupus', 'soup'],
     ing: [['svinjetina', 500], ['kupus', 600], ['krompir', 400], ['sargarepa', 1], ['luk', 1], ['kpavlaka', 200], ['pire', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Свинину кубиками залить двумя литрами воды, довести до кипения, снять пену. Варить 40 минут с лавровым листом.',
@@ -743,7 +781,7 @@ const RAW_DISH = [
     keep: 'На второй день щи вкуснее. Греть на плите.' },
 
   { id: 'gljive', n: 'Грибной суп', sub: 'из шампиньонов, с картофелем и лапшой', sr: 'čorba od pečuraka',
-    k: 2, t: 40, a: 20, m: 'all', tags: ['mushroom', 'soup'], x: [],
+    k: 2, t: 40, a: 20, m: 'all', tags: ['mushroom', 'soup'],
     ing: [['sampinjoni', 500], ['krompir', 500], ['sargarepa', 1], ['luk', 1], ['persun', 0.5], ['pavlakakuv', 200], ['puter', 30], ['rezanci', 80], ['lovor'], ['biber']],
     steps: [
       'Грибы пластинами обжарить в кастрюле на сливочном масле до румяности. Добавить лук и морковь, жарить ещё 5 минут.',
@@ -754,7 +792,7 @@ const RAW_DISH = [
     keep: 'Лапша за ночь разбухнет. При разогреве добавить воды и не кипятить долго.' },
 
   { id: 'minestrone', n: 'Минестроне', sub: 'овощной суп с фасолью и макаронами', sr: '',
-    k: 2, t: 40, a: 20, m: 'all', tags: ['minestrone', 'soup'], x: [],
+    k: 2, t: 40, a: 20, m: 'all', tags: ['minestrone', 'soup'],
     ing: [['krompir', 300], ['kupus', 300], ['sargarepa', 2], ['luk', 1], ['beliluk', 2], ['parmezan', 50], ['makarone', 150], ['crvpasulj', 1], ['pelat', 1], ['origano'], ['ulje'], ['hleb']],
     steps: [
       'Лук, морковь и чеснок мелко нарезать и обжарить 5 минут в кастрюле.',
@@ -765,7 +803,7 @@ const RAW_DISH = [
     keep: 'Макароны впитают бульон. При разогреве добавить воды.' },
 
   { id: 'ribcorba', n: 'Рыбная чорба', sub: 'из хека, с картофелем и томатами', sr: 'riblja čorba',
-    k: 2, t: 40, a: 20, m: 'all', tags: ['fishsoup', 'soup'], x: ['fish'],
+    k: 2, t: 40, a: 20, m: 'all', tags: ['fishsoup', 'soup'],
     ing: [['oslic', 600], ['krompir', 500], ['sargarepa', 2], ['luk', 1], ['beliluk', 2], ['persun', 0.5], ['limun', 1], ['pelat', 1], ['aleva', 1], ['lovor'], ['ulje'], ['hleb']],
     steps: [
       'Лук и морковь обжарить 5 минут, добавить чеснок и паприку.',
@@ -776,7 +814,7 @@ const RAW_DISH = [
     keep: 'Греть осторожно и не кипятить, чтобы рыба не развалилась.' },
 
   { id: 'karfiolsup', n: 'Суп из цветной капусты', sub: 'суп-пюре с сыром', sr: '',
-    k: 2, t: 35, a: 15, m: '9-12', tags: ['cauli', 'soup'], x: [],
+    k: 2, t: 35, a: 15, m: '9-12', tags: ['cauli', 'soup'],
     ing: [['karfiol', 1000], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['kackavalj', 100], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Лук обжарить до мягкости. Добавить капусту соцветиями, картофель кубиками и чеснок.',
@@ -787,7 +825,7 @@ const RAW_DISH = [
     keep: 'Греть на слабом огне, помешивая.' },
 
   { id: 'tarator', n: 'Таратор', sub: 'холодный суп из йогурта с огурцом и орехами', sr: 'tarator',
-    k: 2, t: 10, a: 10, m: '5-9', tags: ['tarator', 'soup'], x: [],
+    k: 2, t: 10, a: 10, m: '5-9', tags: ['tarator', 'soup'],
     ing: [['krastavac', 3], ['beliluk', 2], ['mirodjija', 1], ['jogurt', 1000], ['orasi', 60], ['ulje'], ['hleb']],
     steps: [
       'Огурцы нарезать мелкими кубиками или натереть, посолить.',
@@ -797,7 +835,7 @@ const RAW_DISH = [
     keep: 'Хранить в холодильнике, перед подачей перемешать.' },
 
   { id: 'tikvsup', n: 'Суп из кабачков', sub: 'суп-пюре с белым сыром', sr: '',
-    k: 2, t: 30, a: 15, m: '5-10', tags: ['zucchini', 'soup'], x: [],
+    k: 2, t: 30, a: 15, m: '5-10', tags: ['zucchini', 'soup'],
     ing: [['tikvica', 4], ['krompir', 300], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Лук обжарить до мягкости. Добавить кабачки и картофель кубиками, чеснок.',
@@ -808,7 +846,7 @@ const RAW_DISH = [
     keep: 'Греть на слабом огне.' },
 
   { id: 'krompsup', n: 'Картофельный суп', sub: 'с беконом и сливками', sr: 'krompir čorba',
-    k: 2, t: 40, a: 15, m: 'all', tags: ['potato', 'soup'], x: ['pork'],
+    k: 2, t: 40, a: 15, m: 'all', tags: ['potato', 'soup'],
     ing: [['krompir', 900], ['sargarepa', 2], ['luk', 1], ['persun', 0.5], ['slanina', 150], ['pavlakakuv', 200], ['brasno', 1], ['lovor'], ['biber']],
     steps: [
       'Бекон нарезать кубиками и вытопить в кастрюле до румяности. Добавить лук и морковь, жарить 5 минут.',
@@ -819,7 +857,7 @@ const RAW_DISH = [
     keep: 'Греть на плите, при необходимости добавить воды.' },
 
   { id: 'paradajzcorba', n: 'Томатная чорба', sub: 'с рисом и сметаной', sr: 'paradajz čorba',
-    k: 2, t: 30, a: 10, m: 'all', tags: ['tomatosoup', 'soup'], x: [],
+    k: 2, t: 30, a: 10, m: 'all', tags: ['tomatosoup', 'soup'],
     ing: [['luk', 1], ['sargarepa', 1], ['kpavlaka', 200], ['pirinac', 80], ['pasirani', 700], ['brasno', 1], ['secer'], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Лук и морковь мелко нарезать и обжарить 5 минут. Вмешать муку.',
@@ -831,7 +869,7 @@ const RAW_DISH = [
 
   // ───── под сезонные продукты ─────
   { id: 'prazsup', n: 'Суп из лука-порея', sub: 'с картофелем и сливками', sr: 'čorba od praziluka',
-    k: 2, t: 35, a: 15, m: '9-3', tags: ['leek', 'soup'], x: [],
+    k: 2, t: 35, a: 15, m: '9-3', tags: ['leek', 'soup'],
     ing: [['praziluk', 3], ['krompir', 600], ['luk', 1], ['beliluk', 2], ['pavlakakuv', 200], ['puter', 30], ['biber'], ['hleb']],
     steps: [
       'Порей разрезать вдоль и промыть от песка. Нарезать полукольцами вместе со светло-зелёной частью.',
@@ -842,7 +880,7 @@ const RAW_DISH = [
     keep: 'Греть на слабом огне, помешивая.' },
 
   { id: 'zelsci', n: 'Зелёные щи', sub: 'суп из шпината с яйцом и сметаной', sr: '',
-    k: 2, t: 35, a: 15, m: '3-5', tags: ['spinach', 'soup'], x: [],
+    k: 2, t: 35, a: 15, m: '3-5', tags: ['spinach', 'soup'],
     ing: [['spanac', 500], ['krompir', 500], ['sargarepa', 1], ['luk', 1], ['limun', 1], ['jaja', 4], ['kpavlaka', 200], ['lovor'], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Яйца сварить вкрутую.',
@@ -853,7 +891,7 @@ const RAW_DISH = [
     keep: 'Яйца хранить отдельно в скорлупе. Суп греть недолго, чтобы шпинат не потемнел.' },
 
   { id: 'okroska', n: 'Окрошка', sub: 'на кефире, с редисом, огурцом и ветчиной', sr: '',
-    k: 2, t: 30, a: 30, m: '5-6', tags: ['okroshka', 'soup'], x: ['pork'],
+    k: 2, t: 30, a: 30, m: '5-6', tags: ['okroshka', 'soup'],
     ing: [['krompir', 500], ['krastavac', 3], ['mladiluk', 1], ['rotkvice', 2], ['mirodjija', 1], ['sunka', 250], ['jaja', 4], ['kefir', 1500], ['kpavlaka', 200], ['hleb']],
     steps: [
       'Картофель и яйца отварить и остудить.',
@@ -864,7 +902,7 @@ const RAW_DISH = [
     keep: 'Нарезку хранить без кефира и заливать уже в тарелке.' },
 
   { id: 'prazpita', n: 'Пита с пореем', sub: 'слоёный пирог с луком-пореем и белым сыром', sr: 'pita sa prazilukom',
-    k: 2, t: 70, a: 25, m: '9-3', tags: ['pie', 'leek'], x: [],
+    k: 2, t: 70, a: 25, m: '9-3', tags: ['pie', 'leek'],
     ing: [['praziluk', 4], ['jaja', 3], ['jogurt', 700], ['belisir', 300], ['kore', 500], ['biber'], ['ulje']],
     steps: [
       'Порей разрезать вдоль, промыть и нарезать полукольцами. Томить в масле 10 минут до мягкости, посолить, остудить.',
@@ -875,7 +913,7 @@ const RAW_DISH = [
     keep: 'Хранить под полотенцем. Хороша холодной, а в духовке согреется за 10 минут.' },
 
   { id: 'kelj', n: 'Кель с говядиной', sub: 'тушёная савойская капуста с мясом и картофелем', sr: 'kelj sa mesom',
-    k: 2, t: 100, a: 25, m: '10-3', tags: ['beef', 'kupus'], x: ['beef'],
+    k: 2, t: 100, a: 25, m: '10-3', tags: ['beef', 'kupus'],
     ing: [['junetina', 600], ['kelj', 1000], ['krompir', 500], ['luk', 2], ['sargarepa', 2], ['beliluk', 3], ['pire', 1], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Говядину кубиками по 2 см обжарить до корочки. Добавить лук и морковь, жарить 5 минут. Вмешать паприку и томатную пасту.',
@@ -886,7 +924,7 @@ const RAW_DISH = [
     keep: 'Греть на плите. Если загустел, добавить воды.' },
 
   { id: 'vinegret', n: 'Винегрет с фасолью', sub: 'свёкла, картофель, квашеная капуста и солёные огурцы', sr: '',
-    k: 2, t: 60, a: 20, m: '10-4', tags: ['vinegret', 'beans'], x: [],
+    k: 2, t: 60, a: 20, m: '10-4', tags: ['vinegret', 'beans'],
     ing: [['cvekla', 600], ['krompir', 500], ['sargarepa', 2], ['luk', 1], ['kkrezani', 300], ['crvpasulj', 2], ['kiselikrast'], ['ulje'], ['hleb']],
     steps: [
       'Свёклу, картофель и морковь отварить в кожуре: картофель и морковь 25 минут, свёклу 45–50. Остудить и очистить.',
@@ -897,7 +935,7 @@ const RAW_DISH = [
     keep: 'На второй день винегрет вкуснее. Хранить в холодильнике, перед подачей перемешать.' },
 
   { id: 'bundkari', n: 'Карри из тыквы с нутом', sub: 'на кокосовом молоке, с рисом', sr: '',
-    k: 2, t: 40, a: 20, m: '9-1', tags: ['pumpkin', 'chickpea', 'rice'], x: [],
+    k: 2, t: 40, a: 20, m: '9-1', tags: ['pumpkin', 'chickpea', 'rice'],
     ing: [['bundeva', 800], ['luk', 2], ['beliluk', 3], ['pirinac', 350], ['leblebije', 2], ['pelat', 1], ['kokos', 1], ['kari', 2], ['ulje']],
     steps: [
       'Лук обжарить до мягкости, добавить чеснок и карри, прогреть минуту.',
@@ -908,7 +946,7 @@ const RAW_DISH = [
     keep: 'Карри и рис хранить отдельно, греть с ложкой воды.' },
 
   { id: 'mladkupus', n: 'Молодая капуста с курицей', sub: 'тушёная, с укропом', sr: 'mladi kupus sa piletinom',
-    k: 2, t: 55, a: 20, m: '5-6', tags: ['chicken', 'kupus'], x: ['poultry'],
+    k: 2, t: 55, a: 20, m: '5-6', tags: ['chicken', 'kupus'],
     ing: [['batak', 900], ['mladikupus', 1200], ['luk', 2], ['sargarepa', 2], ['mirodjija', 1], ['pire', 1], ['aleva', 1], ['lovor'], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Курицу посолить и обжарить до корочки. Добавить лук и морковь, жарить 5 минут.',
@@ -920,7 +958,7 @@ const RAW_DISH = [
 
   // ───── быстрые, на один раз ─────
   { id: 'heljda', n: 'Гречка с грибами', sub: 'с жареным луком и сметаной', sr: '',
-    k: 1, t: 30, a: 15, m: 'all', tags: ['buckwheat', 'mushroom'], x: [],
+    k: 1, t: 30, a: 15, m: 'all', tags: ['buckwheat', 'mushroom'],
     ing: [['heljda', 320], ['sampinjoni', 500], ['luk', 2], ['persun', 0.5], ['puter', 40], ['kpavlaka', 200], ['biber'], ['ulje']],
     steps: [
       'Гречку промыть, залить двойным объёмом подсоленной воды, варить под крышкой 15 минут. Снять с огня, добавить сливочное масло.',
@@ -929,7 +967,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'pasta_gljive', n: 'Паста с грибами', sub: 'в сливочном соусе', sr: '',
-    k: 1, t: 25, a: 20, m: 'all', tags: ['pasta', 'mushroom'], x: [],
+    k: 1, t: 25, a: 20, m: 'all', tags: ['pasta', 'mushroom'],
     ing: [['makarone', 400], ['sampinjoni', 500], ['luk', 1], ['beliluk', 3], ['persun', 0.5], ['pavlakakuv', 400], ['parmezan', 60], ['biber'], ['ulje']],
     steps: [
       'Поставить воду для макарон.',
@@ -939,7 +977,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'sataras', n: 'Сатараш с яйцом', sub: 'тушёные перцы и помидоры', sr: 'sataraš',
-    k: 1, t: 30, a: 15, m: '7-10', tags: ['eggs', 'pepper'], x: [],
+    k: 1, t: 30, a: 15, m: '7-10', tags: ['eggs', 'pepper'],
     ing: [['paprika', 6], ['paradajz', 600], ['luk', 2], ['jaja', 6], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Лук полукольцами обжарить до мягкости. Добавить перец полосками, тушить 10 минут.',
@@ -949,7 +987,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'tikvice', n: 'Оладьи из кабачков', sub: 'с чесночной сметаной', sr: 'uštipci od tikvica',
-    k: 1, t: 30, a: 30, m: '5-9', tags: ['fritters', 'zucchini'], x: [],
+    k: 1, t: 30, a: 30, m: '5-9', tags: ['fritters', 'zucchini'],
     ing: [['tikvica', 4], ['beliluk', 2], ['persun', 0.5], ['jaja', 2], ['belisir', 150], ['kpavlaka', 200], ['brasno', 5], ['ulje']],
     steps: [
       'Кабачки натереть на крупной тёрке, посолить, через 10 минут крепко отжать.',
@@ -959,7 +997,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'fritata', n: 'Фриттата со шпинатом', sub: 'с картофелем и белым сыром', sr: '',
-    k: 1, t: 25, a: 15, m: 'all', tags: ['eggs', 'greens'], x: [],
+    k: 1, t: 25, a: 15, m: 'all', tags: ['eggs', 'greens'],
     ing: [['jaja', 8], ['krompir', 400], ['blitva', 300], ['luk', 1], ['belisir', 150], ['biber'], ['ulje'], ['hleb']],
     steps: [
       'Картофель нарезать тонкими ломтиками и обжарить с луком до мягкости, около 10 минут.',
@@ -968,7 +1006,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'kacamak', n: 'Качамак', sub: 'кукурузная каша с белым сыром и каймаком', sr: 'kačamak',
-    k: 1, t: 20, a: 20, m: '10-4', tags: ['polenta'], x: [],
+    k: 1, t: 20, a: 20, m: '10-4', tags: ['polenta'],
     ing: [['palenta', 300], ['belisir', 250], ['kajmak', 150], ['puter', 30], ['jogurt', 800]],
     steps: [
       'Вскипятить 1,2 л подсоленной воды. Всыпать крупу тонкой струйкой, постоянно помешивая.',
@@ -977,7 +1015,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'oslic', n: 'Хек с картофелем', sub: 'жареное филе, картофель с блитвой и чесноком', sr: 'oslić sa krompirom i blitvom',
-    k: 1, t: 35, a: 20, m: 'all', tags: ['fish'], x: ['fish'],
+    k: 1, t: 35, a: 20, m: 'all', tags: ['fish'],
     prep: 'Переложить хек из морозилки в холодильник.',
     ing: [['oslic', 800], ['krompir', 800], ['blitva', 500], ['beliluk', 4], ['limun', 1], ['brasno', 2], ['ulje']],
     steps: [
@@ -987,7 +1025,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'pastrmka', n: 'Форель из духовки', sub: 'с картофелем и лимоном', sr: 'pastrmka',
-    k: 1, t: 40, a: 15, m: 'all', tags: ['fish'], x: ['fish'],
+    k: 1, t: 40, a: 15, m: 'all', tags: ['fish'],
     ing: [['pastrmka', 4], ['krompir', 800], ['limun', 1], ['beliluk', 4], ['persun', 0.5], ['biber'], ['ulje']],
     steps: [
       'Картофель дольками смешать с маслом и солью, поставить в духовку на 15 минут при 200 °C.',
@@ -996,7 +1034,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'skusa', n: 'Скумбрия из духовки', sub: 'с луком и лимоном, с рисом', sr: 'skuša',
-    k: 1, t: 40, a: 15, m: 'all', tags: ['fish'], x: ['fish'],
+    k: 1, t: 40, a: 15, m: 'all', tags: ['fish'],
     ing: [['skusa', 1200], ['luk', 2], ['limun', 1], ['persun', 0.5], ['pirinac', 300], ['biber'], ['ulje']],
     steps: [
       'Скумбрию выпотрошить, сделать надрезы, натереть солью и перцем. Лук кольцами выложить на противень, сверху рыбу и ломтики лимона. Сбрызнуть маслом.',
@@ -1005,7 +1043,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'pasta_tuna', n: 'Паста с тунцом', sub: 'с томатами и маслинами', sr: '',
-    k: 1, t: 20, a: 15, m: 'all', tags: ['fish', 'pasta'], x: ['fish'],
+    k: 1, t: 20, a: 15, m: 'all', tags: ['fish', 'pasta'],
     ing: [['spagete', 400], ['tuna', 2], ['pelat', 1], ['luk', 1], ['beliluk', 3], ['masline', 100], ['persun', 0.5], ['ulje']],
     steps: [
       'Поставить вариться спагетти.',
@@ -1015,7 +1053,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'pil_gljive', n: 'Курица с грибами', sub: 'в сливочном соусе, с рисом', sr: '',
-    k: 1, t: 30, a: 25, m: 'all', tags: ['chicken', 'mushroom'], x: ['poultry'],
+    k: 1, t: 30, a: 25, m: 'all', tags: ['chicken', 'mushroom'],
     ing: [['pilfile', 600], ['sampinjoni', 300], ['luk', 1], ['persun', 0.5], ['pavlakakuv', 400], ['pirinac', 300], ['biber'], ['ulje']],
     steps: [
       'Поставить вариться рис.',
@@ -1025,7 +1063,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'pil_vok', n: 'Курица с капустой', sub: 'с морковью и соевым соусом, с рисом', sr: '',
-    k: 1, t: 25, a: 25, m: 'all', tags: ['chicken', 'kupus'], x: ['poultry'],
+    k: 1, t: 25, a: 25, m: 'all', tags: ['chicken', 'kupus'],
     ing: [['pilfile', 600], ['kupus', 500], ['sargarepa', 2], ['luk', 1], ['beliluk', 3], ['pirinac', 300], ['soja', 4], ['ulje']],
     steps: [
       'Поставить вариться рис.',
@@ -1035,7 +1073,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'pljeskavice', n: 'Плескавицы', sub: 'с капустным салатом, айваром и каймаком', sr: 'pljeskavice',
-    k: 1, t: 25, a: 20, m: 'all', tags: ['mince'], x: ['pork', 'beef'],
+    k: 1, t: 25, a: 20, m: 'all', tags: ['mince'],
     ing: [['pljeskavice', 4], ['kupus', 600], ['luk', 1], ['kajmak', 100], ['ajvar'], ['lepinje', 4], ['sirce', 1], ['ulje']],
     steps: [
       'Капусту тонко нашинковать, помять с солью, заправить маслом и уксусом.',
@@ -1045,7 +1083,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'vrat', n: 'Свиная шея', sub: 'на сковороде, с печёным картофелем', sr: 'svinjski vrat',
-    k: 1, t: 35, a: 20, m: 'all', tags: ['pork'], x: ['pork'],
+    k: 1, t: 35, a: 20, m: 'all', tags: ['pork'],
     ing: [['vrat', 700], ['krompir', 1000], ['beliluk', 3], ['aleva', 0.5], ['biber'], ['ulje']],
     steps: [
       'Картофель дольками смешать с маслом, солью и паприкой, запекать 30 минут при 220 °C.',
@@ -1054,7 +1092,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'curetina', n: 'Индейка в сметане', sub: 'с паприкой и гречкой', sr: '',
-    k: 1, t: 30, a: 20, m: 'all', tags: ['turkey', 'buckwheat'], x: ['poultry'],
+    k: 1, t: 30, a: 20, m: 'all', tags: ['turkey', 'buckwheat'],
     ing: [['curfile', 600], ['luk', 1], ['kpavlaka', 200], ['puter', 30], ['heljda', 300], ['aleva', 1], ['brasno', 1], ['biber'], ['ulje']],
     steps: [
       'Гречку залить двойным объёмом подсоленной воды и варить под крышкой 15 минут. Добавить сливочное масло.',
@@ -1064,7 +1102,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'kobasice', n: 'Колбаски с капустой', sub: 'с тушёной квашеной капустой и картофелем', sr: 'kobasice sa kiselim kupusom',
-    k: 1, t: 35, a: 15, m: '10-4', tags: ['pork', 'kupus'], x: ['pork'],
+    k: 1, t: 35, a: 15, m: '10-4', tags: ['pork', 'kupus'],
     ing: [['kobasice', 600], ['kkrezani', 800], ['krompir', 600], ['luk', 1], ['aleva', 0.5], ['lovor'], ['biber'], ['ulje']],
     steps: [
       'Картофель отварить в мундире.',
@@ -1073,7 +1111,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'karbonara', n: 'Карбонара', sub: 'спагетти с беконом, яйцом и сыром', sr: '',
-    k: 1, t: 20, a: 20, m: 'all', tags: ['pork', 'pasta'], x: ['pork'],
+    k: 1, t: 20, a: 20, m: 'all', tags: ['pork', 'pasta'],
     ing: [['spagete', 400], ['slanina', 200], ['jaja', 4], ['parmezan', 100], ['biber']],
     steps: [
       'Поставить вариться спагетти.',
@@ -1083,7 +1121,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'raznjici', n: 'Куриные шашлычки', sub: 'с шопским салатом и лепиньей', sr: 'ražnjići, šopska salata',
-    k: 1, t: 30, a: 25, m: '6-9', tags: ['chicken'], x: ['poultry'],
+    k: 1, t: 30, a: 25, m: '6-9', tags: ['chicken'],
     ing: [['pilfile', 700], ['paradajz', 500], ['krastavac', 2], ['paprika', 1], ['luk', 1], ['belisir', 200], ['lepinje', 4], ['aleva', 0.5], ['ulje']],
     steps: [
       'Курицу кубиками смешать с маслом, солью и паприкой. Нанизать на шпажки или жарить просто кусочками.',
@@ -1092,7 +1130,7 @@ const RAW_DISH = [
       'Подавать с прогретой лепиньей.',
     ] },
   { id: 'prazpasta', n: 'Паста с пореем', sub: 'с беконом, в сливочном соусе', sr: '',
-    k: 1, t: 25, a: 20, m: '9-3', tags: ['pasta', 'leek'], x: ['pork'],
+    k: 1, t: 25, a: 20, m: '9-3', tags: ['pasta', 'leek'],
     ing: [['praziluk', 2], ['slanina', 150], ['pavlakakuv', 300], ['parmezan', 60], ['makarone', 400], ['biber']],
     steps: [
       'Поставить воду для макарон.',
@@ -1102,7 +1140,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'spanjaja', n: 'Шпинат с яичницей', sub: 'тушёный шпинат, пюре и яйцо-глазунья', sr: 'spanać sa jajima',
-    k: 1, t: 30, a: 25, m: '3-5', tags: ['spinach', 'eggs'], x: [],
+    k: 1, t: 30, a: 25, m: '3-5', tags: ['spinach', 'eggs'],
     ing: [['spanac', 800], ['krompir', 800], ['beliluk', 3], ['jaja', 4], ['mleko', 250], ['puter', 40], ['brasno', 1], ['biber'], ['ulje']],
     steps: [
       'Картофель отварить и размять с половиной масла и частью горячего молока.',
@@ -1112,7 +1150,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'mladkrompir', n: 'Молодой картофель с творогом', sub: 'с укропом, редисом и сметаной', sr: '',
-    k: 1, t: 30, a: 10, m: '5-6', tags: ['potato', 'curd'], x: [],
+    k: 1, t: 30, a: 10, m: '5-6', tags: ['potato', 'curd'],
     ing: [['mladiluk', 1], ['rotkvice', 1], ['mladikrompir', 1000], ['mirodjija', 1], ['sitansir', 400], ['kpavlaka', 200], ['puter', 40]],
     steps: [
       'Картофель хорошо вымыть и отварить в кожуре в подсоленной воде, 15–20 минут.',
@@ -1122,7 +1160,7 @@ const RAW_DISH = [
     ] },
 
   { id: 'svinjabuka', n: 'Свинина с яблоками', sub: 'с луком и картофельным пюре', sr: '',
-    k: 1, t: 35, a: 25, m: '9-3', tags: ['pork', 'apple'], x: ['pork'],
+    k: 1, t: 35, a: 25, m: '9-3', tags: ['pork', 'apple'],
     ing: [['krompir', 800], ['luk', 2], ['jabuka', 3], ['vrat', 700], ['mleko', 150], ['puter', 40], ['biber'], ['ulje']],
     steps: [
       'Картофель отварить и размять с горячим молоком и половиной масла.',
@@ -1133,64 +1171,64 @@ const RAW_DISH = [
 
   // ───── завтраки: будние ─────
   { id: 'b_ovsyanka', meal: 'B', n: 'Овсянка с фруктами', sub: 'на молоке, с мёдом', sr: '',
-    k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'], x: [],
+    k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'],
     ing: [['voce'], ['mleko', 900], ['ovsene', 240], ['med']],
     steps: [
       'Молоко довести до кипения, всыпать хлопья и щепотку соли. Варить 5 минут, помешивая.',
       'Фрукты нарезать, ягоды оставить целыми. Добавить в кашу вместе с мёдом.',
     ] },
   { id: 'b_jaja', meal: 'B', n: 'Яичница с беконом', sub: 'с хлебом', sr: '',
-    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'], x: ['pork'],
+    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'],
     ing: [['slanina', 150], ['jaja', 8], ['biber'], ['hleb']],
     steps: [
       'Бекон обжарить на сухой сковороде до хруста.',
       'Разбить яйца и жарить на среднем огне 3–4 минуты. Посолить и поперчить.',
     ] },
   { id: 'b_omlet', meal: 'B', n: 'Омлет с сыром', sub: 'с хлебом', sr: '',
-    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'], x: [],
+    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'],
     ing: [['jaja', 8], ['mleko', 100], ['kackavalj', 120], ['puter', 20], ['hleb']],
     steps: [
       'Яйца взбить вилкой с молоком и солью.',
       'Вылить на сковороду с растопленным маслом. Когда низ схватится, посыпать тёртым сыром и накрыть крышкой на 2–3 минуты.',
     ] },
   { id: 'b_tost', meal: 'B', n: 'Горячие бутерброды', sub: 'с ветчиной и сыром', sr: '',
-    k: 1, t: 10, a: 10, m: 'all', tags: ['bread'], x: ['pork'],
+    k: 1, t: 10, a: 10, m: 'all', tags: ['bread'],
     ing: [['sunka', 150], ['kackavalj', 150], ['puter', 20], ['hleb']],
     steps: [
       'Между двумя ломтиками хлеба положить ветчину и сыр.',
       'Обжарить на сливочном масле под крышкой по 2–3 минуты с каждой стороны, пока сыр не расплавится.',
     ] },
   { id: 'b_musli', meal: 'B', n: 'Мюсли с йогуртом', sub: 'с фруктами', sr: '',
-    k: 1, t: 5, a: 5, m: 'all', tags: ['dairy'], x: [],
+    k: 1, t: 5, a: 5, m: 'all', tags: ['dairy'],
     ing: [['voce'], ['jogurt', 800], ['musli', 240]],
     steps: ['Мюсли залить йогуртом. Сверху нарезать фрукты или положить ягоды.'] },
   { id: 'b_tvorog', meal: 'B', n: 'Творог со сметаной', sub: 'с фруктами и мёдом', sr: '',
-    k: 1, t: 5, a: 5, m: 'all', tags: ['dairy'], x: [],
+    k: 1, t: 5, a: 5, m: 'all', tags: ['dairy'],
     ing: [['voce'], ['sitansir', 500], ['kpavlaka', 200], ['med']],
     steps: ['Творог размять со сметаной. Сверху нарезать фрукты или положить ягоды, полить мёдом.'] },
   { id: 'b_rotkvice', meal: 'B', n: 'Творог с редисом', sub: 'с зелёным луком, сметаной и хлебом', sr: '',
-    k: 1, t: 5, a: 5, m: '3-6', tags: ['dairy'], x: [],
+    k: 1, t: 5, a: 5, m: '3-6', tags: ['dairy'],
     ing: [['mladiluk', 0.5], ['rotkvice', 1], ['sitansir', 500], ['kpavlaka', 200], ['hleb']],
     steps: [
       'Редис нарезать кружками, зелёный лук мелко.',
       'Творог смешать со сметаной и солью, добавить редис и лук. Подавать с хлебом.',
     ] },
   { id: 'b_manka', meal: 'B', n: 'Манная каша', sub: 'на молоке, с джемом', sr: '',
-    k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'], x: [],
+    k: 1, t: 10, a: 10, m: 'all', tags: ['porridge'],
     ing: [['mleko', 1000], ['puter', 20], ['griz', 160], ['dzem'], ['secer']],
     steps: [
       'Молоко довести до кипения. Всыпать крупу тонкой струйкой, постоянно помешивая, добавить щепотку соли и ложку сахара.',
       'Варить 3–4 минуты до густоты, добавить масло. Подавать с джемом.',
     ] },
   { id: 'b_vsmyatku', meal: 'B', n: 'Яйца всмятку', sub: 'с белым сыром и хлебом', sr: '',
-    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'], x: [],
+    k: 1, t: 10, a: 10, m: 'all', tags: ['eggs'],
     ing: [['jaja', 8], ['belisir', 200], ['puter', 20], ['hleb']],
     steps: [
       'Яйца опустить в кипящую воду и варить 5 минут, затем охладить под холодной водой.',
       'Подавать с хлебом с маслом и белым сыром.',
     ] },
   { id: 'b_popara', meal: 'B', n: 'Попара', sub: 'размоченный хлеб с белым сыром и каймаком', sr: 'popara',
-    k: 1, t: 10, a: 10, m: 'all', tags: ['bread'], x: [],
+    k: 1, t: 10, a: 10, m: 'all', tags: ['bread'],
     ing: [['mleko', 400], ['belisir', 200], ['kajmak', 100], ['hleb']],
     steps: [
       'Вчерашний хлеб нарезать кубиками, примерно четыре толстых ломтя на двоих.',
@@ -1200,7 +1238,7 @@ const RAW_DISH = [
 
   // ───── завтраки: выходные ─────
   { id: 'b_syrniki', meal: 'B', slow: 1, n: 'Сырники', sub: 'со сметаной и джемом', sr: '',
-    k: 1, t: 25, a: 25, m: 'all', tags: ['dough'], x: [],
+    k: 1, t: 25, a: 25, m: 'all', tags: ['dough'],
     ing: [['jaja', 2], ['sitansir', 500], ['kpavlaka', 200], ['dzem'], ['brasno', 4], ['secer'], ['ulje']],
     steps: [
       'Творог отжать через сито: сербский sitan sir влажнее привычного.',
@@ -1208,7 +1246,7 @@ const RAW_DISH = [
       'Жарить на среднем огне по 3–4 минуты с каждой стороны. Подавать со сметаной и джемом.',
     ] },
   { id: 'b_oladi', meal: 'B', slow: 1, n: 'Оладьи с яблоком', sub: 'на йогурте, со сметаной', sr: '',
-    k: 1, t: 25, a: 25, m: '9-4', tags: ['dough'], x: [],
+    k: 1, t: 25, a: 25, m: '9-4', tags: ['dough'],
     ing: [['jabuka', 2], ['jaja', 2], ['jogurt', 400], ['kpavlaka', 200], ['prasak'], ['brasno'], ['secer'], ['ulje']],
     steps: [
       'Яйца взбить с йогуртом, двумя ложками сахара и щепоткой соли. Вмешать 250 г муки (около двух стаканов) и половину пакетика разрыхлителя.',
@@ -1216,7 +1254,7 @@ const RAW_DISH = [
       'Жарить небольшие оладьи по 2–3 минуты с каждой стороны. Подавать со сметаной.',
     ] },
   { id: 'b_palacinke', meal: 'B', slow: 1, n: 'Блинчики', sub: 'тонкие, с джемом', sr: 'palačinke',
-    k: 1, t: 30, a: 30, m: 'all', tags: ['dough'], x: [],
+    k: 1, t: 30, a: 30, m: 'all', tags: ['dough'],
     ing: [['jaja', 3], ['mleko', 500], ['dzem'], ['brasno'], ['secer'], ['ulje']],
     steps: [
       'Яйца взбить с молоком, щепоткой соли и ложкой сахара. Вмешать 250 г муки (около двух стаканов) и две ложки масла. Тесто должно быть как жидкие сливки.',
@@ -1224,7 +1262,7 @@ const RAW_DISH = [
       'Подавать с джемом.',
     ] },
   { id: 'b_ustipci', meal: 'B', slow: 1, n: 'Уштипцы', sub: 'пончики с белым сыром и айваром', sr: 'uštipci',
-    k: 1, t: 30, a: 30, m: 'all', tags: ['dough'], x: [],
+    k: 1, t: 30, a: 30, m: 'all', tags: ['dough'],
     ing: [['jaja', 1], ['jogurt', 300], ['belisir', 200], ['ajvar'], ['prasak'], ['brasno'], ['ulje']],
     steps: [
       'Йогурт смешать с яйцом, половиной чайной ложки соли и пакетиком разрыхлителя. Вмешать 400 г муки: тесто должно быть густым и липким.',
@@ -1232,7 +1270,7 @@ const RAW_DISH = [
       'Жарить до золотистого цвета, по 2 минуты с каждой стороны. Подавать с белым сыром и айваром.',
     ] },
   { id: 'b_saksuka', meal: 'B', slow: 1, n: 'Шакшука', sub: 'яйца в томатном соусе', sr: '',
-    k: 1, t: 20, a: 15, m: 'all', tags: ['eggs'], x: [],
+    k: 1, t: 20, a: 15, m: 'all', tags: ['eggs'],
     ing: [['luk', 1], ['beliluk', 2], ['jaja', 8], ['belisir', 100], ['pelat', 1], ['aleva', 0.5], ['ulje'], ['hleb']],
     steps: [
       'Лук обжарить до мягкости, добавить чеснок и паприку, влить томаты и размять. Тушить 7–8 минут, посолить.',
@@ -1240,7 +1278,7 @@ const RAW_DISH = [
       'Сверху раскрошить сыр, подавать с хлебом.',
     ] },
   { id: 'b_przenice', meal: 'B', slow: 1, n: 'Прженице', sub: 'гренки в яйце с белым сыром', sr: 'prženice',
-    k: 1, t: 15, a: 15, m: 'all', tags: ['bread'], x: [],
+    k: 1, t: 15, a: 15, m: 'all', tags: ['bread'],
     ing: [['jaja', 4], ['mleko', 200], ['belisir', 200], ['ulje'], ['hleb']],
     steps: [
       'Яйца взбить с молоком и щепоткой соли.',
@@ -1248,7 +1286,7 @@ const RAW_DISH = [
       'Подавать с белым сыром.',
     ] },
   { id: 'b_sutlijas', meal: 'B', slow: 1, n: 'Рисовая каша', sub: 'молочная, с корицей', sr: 'sutlijaš',
-    k: 1, t: 35, a: 10, m: 'all', tags: ['porridge'], x: [],
+    k: 1, t: 35, a: 10, m: 'all', tags: ['porridge'],
     ing: [['mleko', 1000], ['pirinac', 200], ['secer'], ['cimet']],
     steps: [
       'Рис промыть, залить двумя стаканами воды и варить 10 минут, пока вода не впитается.',
@@ -1285,19 +1323,34 @@ const Core = (() => {
     return out;
   }
 
+  const KIND = Object.create(null);
+  for (const id of Object.keys(RAW_KIND)) KIND[id] = { id, n: RAW_KIND[id][0], up: RAW_KIND[id][1] || null };
+  // вид вместе со всеми родительскими: pork → pork, meat
+  const lineage = id => { const out = []; for (let k = KIND[id]; k; k = KIND[k.up]) out.push(k.id); return out; };
+
   const ING = Object.create(null);
   for (const id of Object.keys(RAW_ING)) {
-    const [n, sr, sec, u, o] = RAW_ING[id];
-    ING[id] = { id, n, sr, sec, u, m: o && o.m ? months(o.m) : null, per: !!(o && o.per) };
+    const [n, sr, sec, u, kind, o] = RAW_ING[id];
+    // kinds: все виды продукта с родительскими (смешанный фарш — pork, beef и meat)
+    ING[id] = {
+      id, n, sr, sec, u, kinds: new Set(kind.split('+').flatMap(lineage)),
+      m: o && o.m ? months(o.m) : null, per: !!(o && o.per), alt: (o && o.alt) || null,
+    };
   }
   const ING_ORDER = Object.keys(RAW_ING);
 
-  const DISHES = RAW_DISH.map(d => Object.assign({}, d, {
-    months: months(d.m), seasonal: d.m !== 'all', B: d.meal === 'B',
-    soup: d.tags.includes('soup'), vt: d.tags.filter(t => t !== 'soup'),
-    // prod: в блюде есть продукт с сезоном, а не только «зимнее/летнее по погоде»
-    prod: d.ing.some(([id]) => id === 'voce' || (ING[id] && ING[id].m)),
-  }));
+  const DISHES = RAW_DISH.map(d => {
+    // kinds: что блюдо содержит — виды всех его продуктов (фрукт месяца считаем фруктом)
+    const kinds = new Set(d.ing.flatMap(([id]) => (id === 'voce' ? ['fruit'] : [...ING[id].kinds])));
+    return Object.assign({}, d, {
+      months: months(d.m), seasonal: d.m !== 'all', B: d.meal === 'B',
+      soup: d.tags.includes('soup'), vt: d.tags.filter(t => t !== 'soup'),
+      // prod: в блюде есть продукт с сезоном, а не только «зимнее/летнее по погоде»
+      prod: d.ing.some(([id]) => id === 'voce' || (ING[id] && ING[id].m)),
+      // flesh: в блюде есть мясо, птица или рыба
+      kinds, flesh: kinds.has('meat') || kinds.has('fish'),
+    });
+  });
   const BY = Object.create(null);
   for (const d of DISHES) BY[d.id] = d;
 
@@ -1339,9 +1392,9 @@ const Core = (() => {
 
   function allowed(d, month, no) {
     if (!d.months.includes(month)) return false;
-    if (no.meat && d.x.length) return false;
-    if (no.pork && d.x.includes('pork') && !d.beefok) return false;
-    if (no.fish && d.x.includes('fish')) return false;
+    if (no.meat && d.flesh) return false;
+    if (no.pork && d.kinds.has('pork') && !d.beefok) return false;
+    if (no.fish && d.kinds.has('fish')) return false;
     return true;
   }
   const isWeekend = (ws, d) => ((ws + d) % 7) >= 5;
@@ -1353,7 +1406,8 @@ const Core = (() => {
     const beef = !!(no && no.pork && dish.beefok);
     return dish.ing.map(([id, q]) => {
       if (id === 'voce') return SEASON_FRUIT[month] || SEASON_FRUIT[1];
-      return beef && id === 'mleveno' ? ['junmleveno', q] : [id, q];
+      const g = ING[id];
+      return beef && g.alt && g.kinds.has('pork') ? [g.alt, q] : [id, q];
     });
   }
 
@@ -1366,7 +1420,7 @@ const Core = (() => {
     for (const [d, m, k] of PLAN) {
       const weekend = isWeekend(o.ws, d);
       let base = DISHES.filter(x => fits(x, m, k) && allowed(x, o.month, o.no) && !usedIds.has(x.id) && (weekend || !x.long));
-      if (veg >= vegMax) { const withMeat = base.filter(x => x.x.length); if (withMeat.length) base = withMeat; }
+      if (veg >= vegMax) { const withMeat = base.filter(x => x.flesh); if (withMeat.length) base = withMeat; }
       const clashWeek = x => x.vt.some(t => all.has(t));
       const clashLine = x => prim.has(x.vt[0]) || x.vt.some(t => line[m].has(t));
       const levels = [
@@ -1387,14 +1441,14 @@ const Core = (() => {
         if (x.prod) w *= 2.5; else if (x.seasonal) w *= 1.5;
         if (weekend && x.long) w *= 3;
         if (m === 'L' && k === 2 && x.soup) w *= 3;
-        if (k === 1 && x.x.includes('fish')) w *= 2.5;
+        if (k === 1 && x.kinds.has('fish')) w *= 2.5;
         return w;
       }, rand);
       slots.push({ d, m, k, id: pick.id });
       usedIds.add(pick.id);
       prim.add(pick.vt[0]);
       pick.vt.forEach(t => { all.add(t); line[m].add(t); });
-      if (!pick.x.length) veg++;
+      if (!pick.flesh) veg++;
     }
     // завтраки: три будних по кругу и два для выходных
     const bAll = DISHES.filter(x => x.B && allowed(x, o.month, o.no));
@@ -1588,7 +1642,7 @@ const Core = (() => {
   }
 
   return {
-    SECTIONS, PLAN, ING, DISHES, BY, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
+    SECTIONS, PLAN, KIND, ING, DISHES, BY, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
     generate, dayMeals, swapNext, shopping, ingOf, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
   };
 })();
