@@ -237,17 +237,39 @@ button.mrow { cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink); font: 500 15px/1 var(--f-body); cursor: pointer; }
 .chip[aria-pressed="true"] { background-color: var(--ink); color: var(--bg); }
+.chip:disabled { opacity: .5; cursor: default; }
+.chip.more { border-style: dashed; }
 .who-more { margin: 10px 0 0; }
 .who { display: grid; gap: 18px; margin-top: 14px; }
 .who-row { display: grid; gap: 8px; }
-.who-name {
-  width: 100%; max-width: 280px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px;
+.who-name, .pick-q {
+  width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px;
   background-color: var(--surface); color: var(--ink); font: 500 16px/1.2 var(--f-body);
 }
-.who-name::placeholder { color: var(--muted); opacity: 1; }
+.who-name { max-width: 280px; }
+.who-name::placeholder, .pick-q::placeholder { color: var(--muted); opacity: 1; }
 #whoBox { outline: none; }
 #whoBox legend { margin-bottom: 0; }
 #whoBox .who + .hint { margin-top: 14px; }
+
+/* ── выбор «что не едим» ── */
+.pick-back { margin: 0 0 10px; }
+.pick-q { margin: 14px 0 6px; }
+.grp { border-bottom: 1px solid var(--line); }
+.grp > summary { display: flex; align-items: center; gap: 10px; padding: 13px 0; font-weight: 600; cursor: pointer; list-style: none; }
+.grp > summary::-webkit-details-marker { display: none; }
+.grp > summary::after {
+  content: ""; flex: none; width: 8px; height: 8px; margin: 0 5px 0 auto;
+  border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg);
+}
+.grp[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+.grp .cnt { font-size: 13px; color: var(--hot); }
+.grp .chips:last-child { padding-bottom: 16px; }
+.pick-sub { margin: 14px 0 8px; font-size: 13px; color: var(--muted); }
+.sheet.tall .sheet-panel { height: 94%; }
+.pick .chip { padding: 9px 14px; border-radius: 20px; line-height: 1.25; text-align: left; }
+.pick .chip.kind { font-weight: 600; }
+.pick .note { margin-top: 16px; }
 
 </style>
 </head>
@@ -447,7 +469,7 @@ const RAW_ING = {
 // Количества — на 4 порции (2 едока × 2 дня). k: 2 — блюдо на два дня, 1 — быстрое на один раз.
 // meal: 'B' — завтрак (slow — для выходных). Супы (тег soup) ставятся только на обед.
 // t — всего минут, a — из них у плиты. m — месяцы, когда блюдо уместно. long — только на выходные.
-// beefok — свинина только в фарше, при «без свинины» берём говяжий (замена записана у продукта: alt).
+// beefok — рецепт допускает замену фарша: если смешанный не едят, берём говяжий (замена записана у продукта: alt).
 // tags — что не должно повторяться в одной неделе (первый тег — основа блюда).
 // Что блюдо содержит (мясо, рыбу, молочное…), отдельно не пишем: это следует из видов его продуктов.
 const RAW_DISH = [
@@ -1350,6 +1372,29 @@ const Core = (() => {
   }
   const ING_ORDER = Object.keys(RAW_ING);
 
+  // ── что не едят ──
+  // Запрет — id вида или продукта, список запретов (no) — Set таких id. Вид закрывает всё, что в него входит:
+  // «Мясо и птица» — свинину, свинина — бекон.
+  // TREE — группы для выбора в настройках: [{id, n, whole, kinds: семейства, ings: продукты}].
+  // «Приправы и прочее» — не вид еды, а остаток, поэтому целиком не исключается (whole).
+  const TREE = Object.keys(KIND).filter(id => !KIND[id].up).map(id => ({
+    id, n: KIND[id].n, whole: id !== 'other',
+    kinds: Object.keys(KIND).filter(k => KIND[k].up === id),
+    ings: ING_ORDER.filter(i => ING[i].kinds.has(id)),
+  }));
+  const NO_ORDER = Object.keys(KIND).filter(id => id !== 'other').concat(ING_ORDER);
+  // запрет уже закрыт более общим: вид — родительским видом, продукт — любым из своих видов
+  const covered = (id, no) => (KIND[id] ? lineage(id).slice(1) : [...ING[id].kinds]).some(k => no.has(k));
+  // список запретов из хранилища или после правки: только известные id, по порядку справочника,
+  // без повторов и без того, что закрыто более общим запретом
+  function cleanNo(list) {
+    const no = new Set(Array.isArray(list) ? list : []);
+    return NO_ORDER.filter(id => no.has(id) && !covered(id, no));
+  }
+  const noName = id => { const n = (KIND[id] || ING[id]).n; return n[0].toUpperCase() + n.slice(1); };
+  // продукт не едят: исключён он сам или один из его видов
+  const banned = (g, no) => no.has(g.id) || covered(g.id, no);
+
   const DISHES = RAW_DISH.map(d => {
     // kinds: что блюдо содержит — виды всех его продуктов (фрукт месяца считаем фруктом)
     const kinds = new Set(d.ing.flatMap(([id]) => (id === 'voce' ? ['fruit'] : [...ING[id].kinds])));
@@ -1401,36 +1446,53 @@ const Core = (() => {
     return c;
   }
 
-  function allowed(d, month, no) {
-    if (!d.months.includes(month)) return false;
-    if (no.meat && d.flesh) return false;
-    if (no.pork && d.kinds.has('pork') && !d.beefok) return false;
-    if (no.fish && d.kinds.has('fish')) return false;
-    return true;
+  // продукты блюда на конкретный месяц: 'voce' становится фруктом месяца; продукт, который не едят,
+  // меняем на замену из справочника (alt), если рецепт её допускает (beefok).
+  // strict: вернуть null, если в блюде остался продукт, который не едят
+  function ingOf(dish, no, month, strict) {
+    const out = [];
+    for (const pair of dish.ing) {
+      let [id, q] = pair[0] === 'voce' ? SEASON_FRUIT[month] || SEASON_FRUIT[1] : pair;
+      if (no && no.size && banned(ING[id], no)) {
+        const alt = dish.beefok && ING[id].alt;
+        if (alt && !banned(ING[alt], no)) id = alt;
+        else if (strict) return null;
+      }
+      out.push([id, q]);
+    }
+    return out;
   }
+  // блюдо годится в меню: по сезону и без продуктов, которые не едят
+  const allowed = (d, month, no) => d.months.includes(month) && (!no.size || !!ingOf(d, no, month, true));
   const isWeekend = (ws, d) => ((ws + d) % 7) >= 5;
   // блюдо подходит приёму пищи: супы только на обед, завтраки отдельно
   const fits = (x, m, k) => !x.B && x.k === k && (m === 'L' || !x.soup);
-  // продукты блюда на конкретный месяц: 'voce' становится фруктом месяца,
-  // без свинины смешанный фарш меняем на говяжий
-  function ingOf(dish, no, month) {
-    const beef = !!(no && no.pork && dish.beefok);
-    return dish.ing.map(([id, q]) => {
-      if (id === 'voce') return SEASON_FRUIT[month] || SEASON_FRUIT[1];
-      const g = ING[id];
-      return beef && g.alt && g.kinds.has('pork') ? [g.alt, q] : [id, q];
-    });
-  }
 
-  // o: {key, ws, month, no, recent:Set, rr} → слоты [{d, m, k, id}]
+  // o: {key, ws, month, no, recent:Set, rr, keep, from} → слоты [{d, m, k, id}]
+  // keep — прежние слоты недели: блюда, которые по-прежнему годятся, остаются на своих местах,
+  // подбираем только замену остальным и пустые места. from — сколько дней недели уже прошло: их не трогаем
   function generate(o) {
     const rand = rng(hash(o.key + '|' + (o.rr || 0)));
+    const ok = DISHES.filter(x => allowed(x, o.month, o.no)), from = o.from || 0;
     const slots = [], usedIds = new Set(), prim = new Set(), all = new Set(), line = { L: new Set(), D: new Set() };
-    const vegMax = o.no.meat ? 99 : 3; // у мясоедов не больше трёх постных блюд из восьми
+    // не больше трёх постных блюд из восьми — пока мясо в меню вообще бывает
+    const vegMax = ok.some(x => x.kinds.has('meat')) ? 3 : 99;
     let veg = 0;
+    const put = (d, m, k, x) => {
+      slots.push({ d, m, k, id: x.id });
+      usedIds.add(x.id); prim.add(x.vt[0]);
+      x.vt.forEach(t => { all.add(t); line[m].add(t); });
+      if (!x.flesh) veg++;
+    };
+    const stays = (d, x) => !!x && (d < from || ok.includes(x));
     for (const [d, m, k] of PLAN) {
+      const s = (o.keep || []).find(s => s.d === d && s.m === m && s.k === k && !usedIds.has(s.id) && stays(d, BY[s.id]));
+      if (s) put(d, m, k, BY[s.id]);
+    }
+    for (const [d, m, k] of PLAN) {
+      if (d < from || slots.some(s => s.d === d && s.m === m)) continue;
       const weekend = isWeekend(o.ws, d);
-      let base = DISHES.filter(x => fits(x, m, k) && allowed(x, o.month, o.no) && !usedIds.has(x.id) && (weekend || !x.long));
+      let base = ok.filter(x => fits(x, m, k) && !usedIds.has(x.id) && (weekend || !x.long));
       if (veg >= vegMax) { const withMeat = base.filter(x => x.flesh); if (withMeat.length) base = withMeat; }
       const clashWeek = x => x.vt.some(t => all.has(t));
       const clashLine = x => prim.has(x.vt[0]) || x.vt.some(t => line[m].has(t));
@@ -1445,27 +1507,26 @@ const Core = (() => {
       let c = [];
       for (const f of levels) { c = base.filter(f); if (c.length) break; }
       // запас кончился (узкие ограничения): берём любое недолгое блюдо, быстрое тоже можно сделать на два дня
-      if (!c.length) c = DISHES.filter(x => !x.B && allowed(x, o.month, o.no) && !usedIds.has(x.id) && (m === 'L' || !x.soup) && (weekend || !x.long));
+      if (!c.length) c = ok.filter(x => !x.B && !usedIds.has(x.id) && (m === 'L' || !x.soup) && (weekend || !x.long));
       if (!c.length) continue;
-      const pick = weighted(c, x => {
+      put(d, m, k, weighted(c, x => {
         let w = 1;
         if (x.prod) w *= 2.5; else if (x.seasonal) w *= 1.5;
         if (weekend && x.long) w *= 3;
         if (m === 'L' && k === 2 && x.soup) w *= 3;
         if (k === 1 && x.kinds.has('fish')) w *= 2.5;
         return w;
-      }, rand);
-      slots.push({ d, m, k, id: pick.id });
-      usedIds.add(pick.id);
-      prim.add(pick.vt[0]);
-      pick.vt.forEach(t => { all.add(t); line[m].add(t); });
-      if (!pick.flesh) veg++;
+      }, rand));
     }
     // завтраки: три будних по кругу и два для выходных
-    const bAll = DISHES.filter(x => x.B && allowed(x, o.month, o.no));
+    const was = new Map(); // день → завтрак, который стоял в прежней неделе
+    for (const s of o.keep || []) if (s.m === 'B' && BY[s.id]) was.set(s.d, BY[s.id]);
+    // набор из n завтраков: сначала те, что остаются в неделе, потом добираем новые (list с позиции fresh)
     const pickB = (pool, n) => {
-      const out = [], tags = new Set();
-      for (let i = 0; i < n; i++) {
+      const out = [];
+      for (let d = 0; d < 7; d++) { const x = was.get(d); if (pool.includes(x) && !out.includes(x)) out.push(x); }
+      const fresh = out.length, tags = new Set(out.map(x => x.vt[0]));
+      for (let i = fresh; i < n; i++) {
         const rest = pool.filter(x => !out.includes(x));
         let c = rest.filter(x => !tags.has(x.vt[0]) && !o.recent.has(x.id));
         if (!c.length) c = rest.filter(x => !tags.has(x.vt[0]));
@@ -1474,19 +1535,28 @@ const Core = (() => {
         const p = c[Math.floor(rand() * c.length)];
         out.push(p); tags.add(p.vt[0]);
       }
-      return out;
+      return { list: out, fresh, i: 0 };
     };
-    const quick = pickB(bAll.filter(x => !x.slow), 3), slow = pickB(bAll.filter(x => x.slow), 2);
-    let qi = 0, si = 0;
+    const quick = pickB(ok.filter(x => x.B && !x.slow), 3), slow = pickB(ok.filter(x => x.B && x.slow), 2);
+    const repl = new Map(); // завтрак, который больше не годится → его замена: одна на все дни, где он стоял
     for (let d = 0; d < 7; d++) {
-      const useSlow = isWeekend(o.ws, d) && slow.length > 0;
-      const pool = useSlow ? slow : quick.length ? quick : slow;
-      if (!pool.length) continue;
-      const idx = pool === slow ? si++ : qi++;
-      slots.push({ d, m: 'B', k: 1, id: pool[idx % pool.length].id });
+      const x = was.get(d);
+      if (stays(d, x)) { slots.push({ d, m: 'B', k: 1, id: x.id }); continue; }
+      if (d < from) continue;
+      const set = isWeekend(o.ws, d) && slow.list.length ? slow : quick.list.length ? quick : slow;
+      if (!set.list.length) continue;
+      let y = x && repl.get(x);
+      if (!y) {
+        y = x && set.fresh < set.list.length ? set.list[set.fresh++] : set.list[set.i++ % set.list.length];
+        if (x) repl.set(x, y);
+      }
+      slots.push({ d, m: 'B', k: 1, id: y.id });
     }
     return slots.sort((a, b) => a.d - b.d || MEAL_ORDER[a.m] - MEAL_ORDER[b.m]);
   }
+  // сколько мест в неделе осталось без блюда, начиная с дня from: готовки из PLAN и завтраки
+  const gaps = (slots, from) => PLAN.filter(([d, m]) => d >= (from || 0) && !slots.some(s => s.d === d && s.m === m)).length +
+    [0, 1, 2, 3, 4, 5, 6].filter(d => d >= (from || 0) && !slots.some(s => s.d === d && s.m === 'B')).length;
 
   // что едим в день di: {B, L, D} → {type: 'cook' | 'rest', s: слот, i: индекс слота}
   function dayMeals(slots, di) {
@@ -1628,7 +1698,7 @@ const Core = (() => {
     return '';
   }
 
-  const NONE = { pork: false, fish: false, meat: false };
+  const NONE = new Set();
   // сезонные продукты, под которые в этом месяце есть блюда (с учётом ограничений)
   function inSeason(month, no) {
     const usedNow = new Set();
@@ -1653,8 +1723,9 @@ const Core = (() => {
   }
 
   return {
-    SECTIONS, PLAN, KIND, ING, DISHES, BY, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
-    generate, dayMeals, swapNext, shopping, ingOf, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
+    SECTIONS, PLAN, KIND, ING, DISHES, BY, TREE, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
+    generate, gaps, dayMeals, swapNext, shopping, ingOf, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
+    covered, cleanNo, noName,
   };
 })();
 
@@ -1676,7 +1747,7 @@ const Core = (() => {
   const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
   const LS = 'rucak.v1';
   const BASE = 3; // версия базы блюд
-  const VERSION = '1.2'; // версия приложения: меняется вместе с записью в CHANGELOG.md
+  const VERSION = '1.3'; // версия приложения: меняется вместе с записью в CHANGELOG.md
   const CHANGELOG = 'https://github.com/akamenskiy/Rucak/blob/main/CHANGELOG.md';
 
   const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
@@ -1686,21 +1757,23 @@ const Core = (() => {
   const now = () => new Date();
 
   // ── состояние ──
-  // no — что не едят все; who — едоки по порядку: необязательное имя и что не ест именно этот едок.
+  // no — что не едят все: список id видов и продуктов (Core.cleanNo);
+  // who — едоки по порядку: необязательное имя и что не ест именно этот едок.
   // В who лежат только заполненные записи; действуют первые people из них.
-  const NO_KEYS = ['pork', 'fish', 'meat'];
-  const blankNo = () => ({ pork: false, fish: false, meat: false });
+  const QUICK = ['pork', 'fish', 'meat']; // частые запреты: в настройках всегда на виду
   function defaults() {
-    return { v: 2, t: 0, people: 2, ws: 0, no: blankNo(), who: [], weeks: {} };
+    return { v: 3, t: 0, people: 2, ws: 0, no: [], who: [], weeks: {} };
   }
-  const readNo = r => { const no = blankNo(); if (r && typeof r === 'object') for (const k of NO_KEYS) no[k] = r[k] === true; return no; };
+  // до версии 1.3 запретов было три, и «мясо» означало «ни мяса, ни рыбы»
+  const readNo = r => C.cleanNo(Array.isArray(r) ? r.slice(0, 300)
+    : r && typeof r === 'object' ? [r.pork === true && 'pork', r.fish === true && 'fish', r.meat === true && 'meat', r.meat === true && 'fish'] : []);
   const cleanName = v => (typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, 20).join('') : '');
-  const isBlank = p => !p.name && !NO_KEYS.some(k => p.no[k]);
+  const isBlank = p => !p.name && !p.no.length;
   function trimWho(who) { while (who.length && isBlank(who[who.length - 1])) who.pop(); return who; }
   // ограничения для меню: каждое блюдо должно подходить всем, поэтому к общим добавляем личные
   function noAll(s) {
-    const out = Object.assign({}, s.no);
-    for (const p of s.who.slice(0, s.people)) for (const k of NO_KEYS) if (p.no[k]) out[k] = true;
+    const out = new Set(s.no);
+    for (const p of s.who.slice(0, s.people)) for (const id of p.no) out.add(id);
     return out;
   }
   // всё, что пришло из хранилища, проверяем: наружу попадают только известные блюда и числа
@@ -1717,7 +1790,8 @@ const Core = (() => {
         const w = r.weeks[key];
         if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !w || !Array.isArray(w.slots)) continue;
         const slots = [];
-        let ok = w.slots.length >= 8 && w.slots.length <= 16;
+        // блюд может быть меньше полной недели: при широких запретах часть мест остаётся пустой
+        let ok = w.slots.length <= 16;
         for (const x of w.slots.slice(0, 16)) {
           if (x && typeof x.id === 'string' && BY[x.id] && Number.isInteger(x.d) && x.d >= 0 && x.d <= 6 && (x.k === 1 || x.k === 2) && MEALS.includes(x.m) && (x.m === 'B') === BY[x.id].B) slots.push({ d: x.d, m: x.m, k: x.k, id: x.id });
           else ok = false;
@@ -2011,9 +2085,30 @@ const Core = (() => {
 
   // ── настройки ──
   const whoUsed = () => state.who.slice(0, state.people).some(p => !isBlank(p));
+  // запреты одного списка (who < 0 — общий): три частых всегда на виду, за ними остальное выбранное;
+  // всё, что можно исключить, открывает «Другое». Запрет, закрытый более общим, отмечен и не нажимается
+  function noChips(pre, no, who) {
+    const set = new Set(no), w = who >= 0 ? ` data-who="${who}"` : '';
+    return QUICK.concat(no.filter(id => !QUICK.includes(id))).map(id => {
+      const cov = C.covered(id, set);
+      return `<button class="chip" type="button" id="${pre}-${id}" data-act="no" data-v="${id}"${w} aria-pressed="${cov || set.has(id)}"${cov ? ' disabled' : ''}>${esc(C.noName(id))}</button>`;
+    }).join('') + `<button class="chip more" type="button" id="${pre}More" data-act="pick"${w}>Другое…</button>`;
+  }
+  // когда под ограничения не хватает блюд, говорим об этом прямо: блюдо с продуктом,
+  // который не едят, из меню выпадает, и при широких запретах выбирать становится не из чего
+  function warnHTML() {
+    const no = noAll(state);
+    if (!no.size) return '';
+    if (C.gaps(weekCtx(0).week.slots, todayIndex()) + C.gaps(weekCtx(1).week.slots, 0)) {
+      return noteHTML('hot', 'Под эти ограничения не хватает блюд', '<p>Часть дней в меню этой или следующей недели осталась без блюда.</p>');
+    }
+    const ok = C.DISHES.filter(d => C.allowed(d, weekCtx(0).month, no)), main = ok.filter(d => !d.B).length, few = [];
+    if (main < 16) few.push('на обед и ужин — ' + main);
+    if (ok.length - main < 5) few.push('на завтрак — ' + (ok.length - main));
+    return few.length ? `<p class="hint">Подходящих блюд сейчас мало: ${few.join(', ')}. Меню будет часто повторяться.</p>` : '';
+  }
   function settingsHTML() {
-    const chip = (id, act, v, on, label, attrs) => `<button class="chip" type="button" id="${id}" data-act="${act}" data-v="${v}"${attrs || ''} aria-pressed="${on}">${label}</button>`;
-    const noChips = (pre, act, no, attrs) => chip(pre + 'Pork', act, 'pork', no.pork, 'Свинину', attrs) + chip(pre + 'Fish', act, 'fish', no.fish, 'Рыбу', attrs) + chip(pre + 'Meat', act, 'meat', no.meat, 'Мясо и рыбу совсем', attrs);
+    const chip = (id, act, v, on, label) => `<button class="chip" type="button" id="${id}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
     const sync = remoteRef ? 'Настройки и отметки в списке хранятся в вашем аккаунте и видны на других устройствах.'
       : lsOK ? 'Настройки и отметки хранятся в этом браузере.' : 'Этот браузер не разрешает хранить настройки: после закрытия страницы они сбросятся.';
     // личные ограничения: по строке на едока; имя нужно только самому пользователю, чтобы не путать строки
@@ -2027,11 +2122,11 @@ const Core = (() => {
         <p class="hint">Отметьте, что не ест каждый из едоков. Имя вписывать необязательно: оно нужно, только чтобы вам не путать едоков.</p>
         <p class="hint">Это не регистрация: ${store}.</p><div class="who">`;
       for (let i = 0; i < state.people; i++) {
-        const p = state.who[i] || { name: '', no: blankNo() };
+        const p = state.who[i] || { name: '', no: [] };
         who += `<div class="who-row"><input class="who-name" type="text" id="who${i}" data-who="${i}" value="${esc(p.name)}" maxlength="20" placeholder="Едок ${i + 1}" aria-label="Имя едока ${i + 1}, необязательно" autocomplete="off" autocapitalize="words" spellcheck="false">` +
-          `<div class="chips">${noChips('who' + i, 'whono', p.no, ` data-who="${i}"`)}</div></div>`;
+          `<div class="chips">${noChips('who' + i, p.no, i)}</div></div>`;
       }
-      who += '</div><p class="hint">Меню собирается так, чтобы каждое блюдо подходило всем.</p></fieldset>';
+      who += '</div><p class="hint">Сейчас все едоки получают одно и то же блюдо, поэтому продукт, который не ест хотя бы один из них, исключается из меню для всех.</p></fieldset>';
     }
     return `<div class="set"><h2 class="sheet-title">Настройки</h2>
       <fieldset><legend>Сколько едоков</legend><div class="stepper">
@@ -2040,21 +2135,22 @@ const Core = (() => {
         <button type="button" id="peoplePlus" data-act="people" data-v="1" aria-label="Больше едоков"${state.people >= 6 ? ' disabled' : ''}>+</button>
       </div></fieldset>
       <fieldset><legend>Не едим</legend><div class="chips">
-        ${noChips('no', 'no', state.no)}
-      </div>${whoLink}</fieldset>${who}
+        ${noChips('no', state.no, -1)}
+      </div>${whoLink}</fieldset>${who}${warnHTML()}
       <fieldset><legend>Первый день недели</legend><div class="chips">
         ${DOW_S.map((d, i) => chip('ws' + i, 'ws', i, state.ws === i, d)).join('')}
       </div><p class="hint">В этот день начинается новое меню. Список покупок на него готов за два дня.</p></fieldset>
       <p class="hint">Ритм готовки: обед и ужин по очереди, каждое блюдо на два дня. В первый день недели готовок две, в остальные по одной.</p>
-      <p class="hint">Если поменять ограничения или первый день, меню этой и следующей недели соберётся заново. Купленное останется отмеченным, а список покажет, что докупить.</p>
+      <p class="hint">Если поменять ограничения, в меню этой и следующей недели заменятся только блюда, которые перестали подходить. Если поменять первый день, меню соберётся заново. Купленное останется отмеченным, а список покажет, что докупить.</p>
       <p class="hint">Продукты и сезоны подобраны под супермаркеты Сербии. ${sync}</p>
       <p class="hint">Версия ${VERSION} · <a href="${CHANGELOG}" target="_blank" rel="noopener">Что нового</a></p></div>`;
   }
-  function refreshSettings() {
+  // alt — куда поставить фокус, если элемент, на котором он стоял, исчез (сняли запрет — пропал его чип)
+  function refreshSettings(alt) {
     const id = document.activeElement && document.activeElement.id, top = sheetBody.scrollTop;
     sheetBody.innerHTML = settingsHTML();
     sheetBody.scrollTop = top;
-    const el = id && document.getElementById(id);
+    const el = (id && document.getElementById(id)) || (alt && document.getElementById(alt));
     (el && !el.disabled ? el : $('#sheetClose')).focus({ preventScroll: true });
   }
   const weekKey = off => C.ymd(C.addDays(C.weekStart(now(), state.ws), 7 * off));
@@ -2067,34 +2163,50 @@ const Core = (() => {
     dropWeeks(); change(); dropWeeks();
     kept.forEach((ticks, off) => { if (Object.keys(ticks).length) weekCtx(off).week.ticks = ticks; });
   }
+  // ограничения изменились: в этой и следующей неделе меняем только блюда, которые перестали подходить,
+  // и заполняем пустые места. Прошедшие дни текущей недели не трогаем: их уже не перепланировать
+  function refitWeeks() {
+    for (const off of [0, 1]) {
+      const { start, key, week } = weekCtx(off);
+      week.slots = C.generate(Object.assign(genOpts(key, start, week.rr), { keep: week.slots, from: off ? 0 : todayIndex() }));
+    }
+  }
+  // запреты, которые действуют на меню: общие вместе с личными, без закрытых более общими
+  const noKey = () => C.cleanNo([...noAll(state)]).join();
+  // поставить или снять запрет в общем списке (who < 0) или в списке едока
+  function toggleNo(who, id) {
+    const flip = no => C.cleanNo(no.includes(id) ? no.filter(x => x !== id) : no.concat(id));
+    if (!C.KIND[id] && !ING[id]) return false;
+    if (who >= 0) return editWho(who, p => { p.no = flip(p.no); });
+    state.no = flip(state.no);
+    return true;
+  }
   // правка записи едока i: недостающие записи создаём, пустые в хвосте убираем
   function editWho(i, fn) {
     if (!Number.isInteger(i) || i < 0 || i >= state.people) return false;
-    while (state.who.length <= i) state.who.push({ name: '', no: blankNo() });
+    while (state.who.length <= i) state.who.push({ name: '', no: [] });
     fn(state.who[i]); trimWho(state.who);
     return true;
   }
   function changeSetting(act, v, i) {
-    const before = JSON.stringify(noAll(state));
+    const before = noKey();
     if (act === 'people') {
       const p = Math.min(6, Math.max(1, state.people + Number(v)));
       if (p === state.people) return;
       state.people = p;
     } else if (act === 'no') {
-      if (!NO_KEYS.includes(v)) return;
-      state.no[v] = !state.no[v];
-    } else if (act === 'whono') {
-      if (!NO_KEYS.includes(v) || !editWho(i, p => { p.no[v] = !p.no[v]; })) return;
+      if (!toggleNo(i, v)) return;
     } else if (act === 'ws') {
       const w = Number(v);
       if (w === state.ws || !(w >= 0 && w <= 6)) return;
       rebuildWeeks(() => { state.ws = w; });
       sel.week = 0; sel.list = todayIndex() >= 5 ? 1 : 0;
     }
-    // меню собираем заново, только если изменилось то, что не едят все вместе:
+    // меню правим, только если изменилось то, что не едят все вместе:
     // личное ограничение, которое уже есть в общих, или новый едок без ограничений меню не меняют
-    if (act !== 'ws' && JSON.stringify(noAll(state)) !== before) rebuildWeeks(() => {});
-    touch(); render(); refreshSettings();
+    if (act !== 'ws' && noKey() !== before) refitWeeks();
+    touch(); render();
+    if (sheetKind === 'pick') syncPick(); else refreshSettings(act === 'no' ? (i >= 0 ? 'who' + i : 'no') + 'More' : '');
   }
   // имя едока сохраняем по мере ввода, без перерисовки; done — ввод закончен, показываем имя как сохранили
   function nameInput(el, done) {
@@ -2104,12 +2216,77 @@ const Core = (() => {
     touch();
   }
 
+  // ── выбор «что не едим»: все виды и продукты по группам ──
+  // Открывается поверх настроек для общего списка (pickWho < 0) или для одного едока.
+  // Чипы рисуем один раз, дальше только обновляем их состояние: так поиск и раскрытые группы не сбрасываются.
+  let pickWho = -1;
+  const pickList = () => (pickWho < 0 ? state.no : (state.who[pickWho] || { no: [] }).no);
+  const fold = v => v.toLowerCase().replace(/ё/g, 'е');
+  function openPick(who) {
+    if (who >= state.people) return;
+    pickWho = who >= 0 ? who : -1;
+    const p = state.who[pickWho], title = pickWho < 0 ? 'Что не едим' : 'Что не ест ' + (p && p.name ? p.name : 'едок ' + (pickWho + 1));
+    // q — по чему продукт находит поиск: название и надпись на ценнике
+    const chip = (id, label, q, kind) => `<button class="chip${kind ? ' kind' : ''}" type="button" data-act="ex" data-ex="${id}" data-q="${esc(fold(q))}" aria-pressed="false">${esc(label)}</button>`;
+    let h = `<div class="pick"><p class="pick-back"><button class="link" type="button" data-act="pickdone">‹ Настройки</button></p>
+      <h2 class="sheet-title">${esc(title)}</h2>
+      <p class="hint">Отметьте продукты или целые группы: блюда с ними в меню не попадут.</p>
+      <input class="pick-q" type="search" id="pickQ" placeholder="Найти продукт" aria-label="Найти продукт" autocomplete="off" enterkeyhint="search">`;
+    for (const g of C.TREE) {
+      // в группе из одного продукта («Яйца») выбирать внутри нечего: одна кнопка на всю группу
+      const solo = !g.kinds.length && g.ings.length === 1;
+      // сверху то, что закрывает сразу несколько продуктов (вся группа и семейства), ниже — продукты по одному
+      const wide = (g.whole ? chip(g.id, solo ? g.n : 'Вся группа', g.n, 1) : '') + g.kinds.map(k => chip(k, C.KIND[k].n, C.KIND[k].n, 1)).join('');
+      const each = solo ? '' : `<div class="chips">${g.ings.map(i => chip(i, C.noName(i), ING[i].n + ' ' + ING[i].sr)).join('')}</div>`;
+      h += `<details class="grp" data-q="${esc(fold(g.n))}"${g.whole && !solo ? ` data-whole="${g.id}"` : ''}><summary><span>${esc(g.n)}</span><span class="cnt"></span></summary>` +
+        (wide ? `<div class="chips">${wide}</div>` : '') + (wide && each ? '<p class="pick-sub">Отдельные продукты</p>' : '') + each + '</details>';
+    }
+    h += `<p class="hint" id="pickNone" hidden>Такого продукта в рецептах нет.</p><div id="pickWarn" aria-live="polite"></div>` +
+      `<div class="actions"><button class="btn" type="button" data-act="pickdone">Готово</button></div></div>`;
+    openSheet(h, title, 'pick');
+    syncPick();
+  }
+  // состояние чипов в открытом выборе: что отмечено, что закрыто более общим запретом, сколько выбрано в группе
+  function syncPick() {
+    const no = new Set(pickList());
+    sheetBody.querySelectorAll('[data-ex]').forEach(b => {
+      const cov = C.covered(b.dataset.ex, no);
+      b.setAttribute('aria-pressed', cov || no.has(b.dataset.ex));
+      b.disabled = cov;
+    });
+    sheetBody.querySelectorAll('details.grp').forEach(d => {
+      const n = d.querySelectorAll('[data-ex][aria-pressed="true"]:not(:disabled)').length;
+      $('.cnt', d).textContent = no.has(d.dataset.whole) ? 'вся группа' : n ? 'выбрано: ' + n : '';
+    });
+    $('#pickWarn').innerHTML = warnHTML();
+  }
+  // поиск: остаются чипы, в названии которых есть введённое; группа, найденная по названию, видна целиком
+  function filterPick(v) {
+    const q = fold(v.trim());
+    let any = false;
+    sheetBody.querySelectorAll('details.grp').forEach(d => {
+      const all = !q || d.dataset.q.includes(q);
+      let n = 0;
+      d.querySelectorAll('[data-ex]').forEach(b => { b.hidden = !(all || b.dataset.q.includes(q)); if (!b.hidden) n++; });
+      d.querySelectorAll('.pick-sub').forEach(x => { x.hidden = !!q; });
+      d.hidden = !n; d.open = !!q && n > 0;
+      if (n) any = true;
+    });
+    $('#pickNone').hidden = any;
+  }
+  function closePick() {
+    openSheet(settingsHTML(), 'Настройки', 'settings');
+    const b = document.getElementById((pickWho < 0 ? 'no' : 'who' + pickWho) + 'More');
+    if (b) b.focus();
+  }
+
   // ── нижний лист ──
   function openSheet(html, label, kind) {
     if (sheet.hidden) lastFocus = document.activeElement;
     sheetBody.innerHTML = html;
     sheet.setAttribute('aria-label', label);
     sheet.hidden = false; sheetKind = kind || null;
+    sheet.classList.toggle('tall', kind === 'pick'); // выбор держит высоту: при поиске список укорачивается, а поле ввода не прыгает
     sheetBody.scrollTop = 0;
     $('#sheetClose').focus();
   }
@@ -2185,14 +2362,18 @@ const Core = (() => {
       const b = $('#reroll'); if (b) b.focus();
     } else if (a === 'copy') copyList(el);
     else if (a === 'nextlist') { sel.list = 1; if (tab === 'list') render(); else location.hash = '#list'; }
-    else if (a === 'people' || a === 'no' || a === 'ws') changeSetting(a, el.dataset.v);
-    else if (a === 'whono') changeSetting(a, el.dataset.v, Number(el.dataset.who));
+    else if (a === 'people' || a === 'ws') changeSetting(a, el.dataset.v);
+    else if (a === 'no') changeSetting(a, el.dataset.v, el.dataset.who === undefined ? -1 : Number(el.dataset.who));
+    else if (a === 'ex') changeSetting('no', el.dataset.ex, pickWho);
+    else if (a === 'pick') openPick(el.dataset.who === undefined ? -1 : Number(el.dataset.who));
+    else if (a === 'pickdone') closePick();
     else if (a === 'whoopen') { whoOpen = true; refreshSettings(); const b = $('#whoBox'); if (b) b.focus(); }
   }
   function onChange(e) {
     const el = e.target;
     if (!el || !el.matches || !state) return;
     if (el.matches('input.who-name')) { nameInput(el, e.type === 'change'); return; }
+    if (el.id === 'pickQ') { filterPick(el.value); return; }
     if (e.type !== 'change' || !el.matches('input[data-tick]')) return;
     const w = state.weeks[el.dataset.wk];
     if (!w) return;
