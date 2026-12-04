@@ -237,6 +237,17 @@ button.mrow { cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 10px 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: transparent; color: var(--ink); font: 500 15px/1 var(--f-body); cursor: pointer; }
 .chip[aria-pressed="true"] { background-color: var(--ink); color: var(--bg); }
+.who-more { margin: 10px 0 0; }
+.who { display: grid; gap: 18px; margin-top: 14px; }
+.who-row { display: grid; gap: 8px; }
+.who-name {
+  width: 100%; max-width: 280px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 8px;
+  background-color: var(--surface); color: var(--ink); font: 500 16px/1.2 var(--f-body);
+}
+.who-name::placeholder { color: var(--muted); opacity: 1; }
+#whoBox { outline: none; }
+#whoBox legend { margin-bottom: 0; }
+#whoBox .who + .hint { margin-top: 14px; }
 
 </style>
 </head>
@@ -1665,18 +1676,32 @@ const Core = (() => {
   const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
   const LS = 'rucak.v1';
   const BASE = 3; // версия базы блюд
-  const VERSION = '1.1'; // версия приложения: меняется вместе с записью в CHANGELOG.md
+  const VERSION = '1.2'; // версия приложения: меняется вместе с записью в CHANGELOG.md
   const CHANGELOG = 'https://github.com/akamenskiy/Rucak/blob/main/CHANGELOG.md';
 
   const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
   let state = null, fresh = false, lsOK = false;
   let tab = 'today', sel = { week: 0, list: 0 }, lastDay = '';
-  let sheetKind = null, lastFocus = null, bound = false, rerollArmed = 0;
+  let sheetKind = null, lastFocus = null, bound = false, rerollArmed = 0, whoOpen = false;
   const now = () => new Date();
 
   // ── состояние ──
+  // no — что не едят все; who — едоки по порядку: необязательное имя и что не ест именно этот едок.
+  // В who лежат только заполненные записи; действуют первые people из них.
+  const NO_KEYS = ['pork', 'fish', 'meat'];
+  const blankNo = () => ({ pork: false, fish: false, meat: false });
   function defaults() {
-    return { v: 2, t: 0, people: 2, ws: 0, no: { pork: false, fish: false, meat: false }, weeks: {} };
+    return { v: 2, t: 0, people: 2, ws: 0, no: blankNo(), who: [], weeks: {} };
+  }
+  const readNo = r => { const no = blankNo(); if (r && typeof r === 'object') for (const k of NO_KEYS) no[k] = r[k] === true; return no; };
+  const cleanName = v => (typeof v === 'string' ? [...v.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, 20).join('') : '');
+  const isBlank = p => !p.name && !NO_KEYS.some(k => p.no[k]);
+  function trimWho(who) { while (who.length && isBlank(who[who.length - 1])) who.pop(); return who; }
+  // ограничения для меню: каждое блюдо должно подходить всем, поэтому к общим добавляем личные
+  function noAll(s) {
+    const out = Object.assign({}, s.no);
+    for (const p of s.who.slice(0, s.people)) for (const k of NO_KEYS) if (p.no[k]) out[k] = true;
+    return out;
   }
   // всё, что пришло из хранилища, проверяем: наружу попадают только известные блюда и числа
   function sanitize(r) {
@@ -1685,7 +1710,8 @@ const Core = (() => {
     if (Number.isFinite(r.t) && r.t > 0) s.t = r.t;
     if (Number.isInteger(r.people) && r.people >= 1 && r.people <= 6) s.people = r.people;
     if (Number.isInteger(r.ws) && r.ws >= 0 && r.ws <= 6) s.ws = r.ws;
-    if (r.no && typeof r.no === 'object') for (const k of ['pork', 'fish', 'meat']) s.no[k] = r.no[k] === true;
+    s.no = readNo(r.no);
+    if (Array.isArray(r.who)) s.who = trimWho(r.who.slice(0, 6).map(p => ({ name: cleanName(p && p.name), no: readNo(p && p.no) })));
     if (r.weeks && typeof r.weeks === 'object') {
       for (const key of Object.keys(r.weeks).slice(0, 12)) {
         const w = r.weeks[key];
@@ -1711,7 +1737,7 @@ const Core = (() => {
         if (old) {
           // прежние отметки переводим в количество: считаем, что куплено столько, сколько нужно сейчас
           const [y, mo, d] = key.split('-').map(Number), need = {};
-          for (const e of C.shopping(slots, s.people, s.no, C.monthOf(new Date(y, mo - 1, d))).items) need[e.key] = e.need;
+          for (const e of C.shopping(slots, s.people, noAll(s), C.monthOf(new Date(y, mo - 1, d))).items) need[e.key] = e.need;
           for (const tk of Object.keys(ticks)) if (ticks[tk] === true) { if (has(need, tk)) ticks[tk] = need[tk]; else delete ticks[tk]; }
         }
         s.weeks[key] = { slots, rr: Number.isInteger(w.rr) && w.rr >= 0 && w.rr < 1000 ? w.rr : 0, b: Number.isInteger(w.b) && w.b >= 0 && w.b < 1000 ? w.b : 0, ticks };
@@ -1779,7 +1805,7 @@ const Core = (() => {
     for (const k of Object.keys(state.weeks)) if (k !== key) for (const x of state.weeks[k].slots) s.add(x.id);
     return s;
   }
-  const genOpts = (key, start, rr) => ({ key, ws: state.ws, month: C.monthOf(start), no: state.no, recent: recentIds(key), rr: rr || 0 });
+  const genOpts = (key, start, rr) => ({ key, ws: state.ws, month: C.monthOf(start), no: noAll(state), recent: recentIds(key), rr: rr || 0 });
   function prune() {
     const min = C.ymd(C.addDays(C.weekStart(now(), state.ws), -14));
     for (const k of Object.keys(state.weeks)) if (k < min) delete state.weeks[k];
@@ -1837,7 +1863,7 @@ const Core = (() => {
   const SZN = ' <em class="szn">сезон</em>';
   function recipeHTML(dish, k, month) {
     const f = state.people * k / 4, rows = [], pantry = [];
-    for (const [id, q] of C.ingOf(dish, state.no, month)) {
+    for (const [id, q] of C.ingOf(dish, noAll(state), month)) {
       const g = ING[id], qty = C.fmtCook(id, (q || 0) * f);
       if (g.sec === 'pantry') { pantry.push(g.n + (qty ? ' ' + qty : '')); continue; }
       rows.push(`<li><span class="nm">${esc(g.n)}${g.m ? SZN : ''}</span>${qty ? `<i class="lead"></i><b class="q">${esc(qty)}</b>` : ''}</li>`);
@@ -1899,7 +1925,7 @@ const Core = (() => {
   function viewWeek() {
     const { start, month, week } = weekCtx(sel.week);
     const today = C.ymd(now());
-    const strip = C.inSeason(month, state.no), inMenu = C.seasonalIn(week.slots, month, state.no).map(id => lower(BY[id].n));
+    const no = noAll(state), strip = C.inSeason(month, no), inMenu = C.seasonalIn(week.slots, month, no).map(id => lower(BY[id].n));
     let h = segHTML('week') + '<p class="lead-text">' +
       (strip.length ? `В сезоне: ${esc(strip.join(', '))}. ` : '') +
       (inMenu.length ? `На этой неделе из них готовим: ${esc(inMenu.join(', '))}.` : 'На этой неделе блюд из сезонных продуктов нет.') + '</p><ol class="week">';
@@ -1923,7 +1949,7 @@ const Core = (() => {
   // ── экран «Покупки» ──
   function viewList() {
     const { start, key, month, week } = weekCtx(sel.list);
-    const sh = C.shopping(week.slots, state.people, state.no, month, week.ticks);
+    const sh = C.shopping(week.slots, state.people, noAll(state), month, week.ticks);
     const rowHTML = (tick, ing, attrs, qty) => {
       const g = ING[ing], id = 'tick-' + tick.replace('@', '-');
       return `<label class="row" for="${id}"><input type="checkbox" id="${id}" data-tick="${tick}" data-wk="${key}"${attrs}>` +
@@ -1958,7 +1984,7 @@ const Core = (() => {
   }
   function listText() {
     const { start, month, week } = weekCtx(sel.list);
-    const sh = C.shopping(week.slots, state.people, state.no, month, week.ticks), L = ['Покупки на ' + range(start), ''];
+    const sh = C.shopping(week.slots, state.people, noAll(state), month, week.ticks), L =['Покупки на ' + range(start), ''];
     // в списке только то, чего не хватает: у купленного частично — сколько докупить
     const line = e => { const q = C.fmtAmount(e.id, e.buy); return '– ' + ING[e.id].n + ' (' + ING[e.id].sr + ')' + (q ? ': ' + q : ''); };
     for (const g of sh.groups) {
@@ -1984,10 +2010,29 @@ const Core = (() => {
   }
 
   // ── настройки ──
+  const whoUsed = () => state.who.slice(0, state.people).some(p => !isBlank(p));
   function settingsHTML() {
-    const chip = (id, act, v, on, label) => `<button class="chip" type="button" id="${id}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+    const chip = (id, act, v, on, label, attrs) => `<button class="chip" type="button" id="${id}" data-act="${act}" data-v="${v}"${attrs || ''} aria-pressed="${on}">${label}</button>`;
+    const noChips = (pre, act, no, attrs) => chip(pre + 'Pork', act, 'pork', no.pork, 'Свинину', attrs) + chip(pre + 'Fish', act, 'fish', no.fish, 'Рыбу', attrs) + chip(pre + 'Meat', act, 'meat', no.meat, 'Мясо и рыбу совсем', attrs);
     const sync = remoteRef ? 'Настройки и отметки в списке хранятся в вашем аккаунте и видны на других устройствах.'
       : lsOK ? 'Настройки и отметки хранятся в этом браузере.' : 'Этот браузер не разрешает хранить настройки: после закрытия страницы они сбросятся.';
+    // личные ограничения: по строке на едока; имя нужно только самому пользователю, чтобы не путать строки
+    const store = remoteRef ? 'имена хранятся вместе с остальными настройками в вашем аккаунте Claude'
+      : lsOK ? 'имена, как и все настройки, хранятся только в этом браузере и никуда не отправляются'
+      : 'этот браузер не разрешает хранить настройки, поэтому после закрытия страницы имена сбросятся';
+    let whoLink = '<p class="who-more"><button class="link" type="button" id="whoOpen" data-act="whoopen">У едоков разные ограничения</button></p>', who = '';
+    if (whoOpen || whoUsed()) {
+      whoLink = '';
+      who = `<fieldset id="whoBox" tabindex="-1"><legend>Личные ограничения</legend>
+        <p class="hint">Отметьте, что не ест каждый из едоков. Имя вписывать необязательно: оно нужно, только чтобы вам не путать едоков.</p>
+        <p class="hint">Это не регистрация: ${store}.</p><div class="who">`;
+      for (let i = 0; i < state.people; i++) {
+        const p = state.who[i] || { name: '', no: blankNo() };
+        who += `<div class="who-row"><input class="who-name" type="text" id="who${i}" data-who="${i}" value="${esc(p.name)}" maxlength="20" placeholder="Едок ${i + 1}" aria-label="Имя едока ${i + 1}, необязательно" autocomplete="off" autocapitalize="words" spellcheck="false">` +
+          `<div class="chips">${noChips('who' + i, 'whono', p.no, ` data-who="${i}"`)}</div></div>`;
+      }
+      who += '</div><p class="hint">Меню собирается так, чтобы каждое блюдо подходило всем.</p></fieldset>';
+    }
     return `<div class="set"><h2 class="sheet-title">Настройки</h2>
       <fieldset><legend>Сколько едоков</legend><div class="stepper">
         <button type="button" id="peopleMinus" data-act="people" data-v="-1" aria-label="Меньше едоков"${state.people <= 1 ? ' disabled' : ''}>−</button>
@@ -1995,8 +2040,8 @@ const Core = (() => {
         <button type="button" id="peoplePlus" data-act="people" data-v="1" aria-label="Больше едоков"${state.people >= 6 ? ' disabled' : ''}>+</button>
       </div></fieldset>
       <fieldset><legend>Не едим</legend><div class="chips">
-        ${chip('noPork', 'no', 'pork', state.no.pork, 'Свинину')}${chip('noFish', 'no', 'fish', state.no.fish, 'Рыбу')}${chip('noMeat', 'no', 'meat', state.no.meat, 'Мясо и рыбу совсем')}
-      </div></fieldset>
+        ${noChips('no', 'no', state.no)}
+      </div>${whoLink}</fieldset>${who}
       <fieldset><legend>Первый день недели</legend><div class="chips">
         ${DOW_S.map((d, i) => chip('ws' + i, 'ws', i, state.ws === i, d)).join('')}
       </div><p class="hint">В этот день начинается новое меню. Список покупок на него готов за два дня.</p></fieldset>
@@ -2022,21 +2067,41 @@ const Core = (() => {
     dropWeeks(); change(); dropWeeks();
     kept.forEach((ticks, off) => { if (Object.keys(ticks).length) weekCtx(off).week.ticks = ticks; });
   }
-  function changeSetting(act, v) {
+  // правка записи едока i: недостающие записи создаём, пустые в хвосте убираем
+  function editWho(i, fn) {
+    if (!Number.isInteger(i) || i < 0 || i >= state.people) return false;
+    while (state.who.length <= i) state.who.push({ name: '', no: blankNo() });
+    fn(state.who[i]); trimWho(state.who);
+    return true;
+  }
+  function changeSetting(act, v, i) {
+    const before = JSON.stringify(noAll(state));
     if (act === 'people') {
       const p = Math.min(6, Math.max(1, state.people + Number(v)));
       if (p === state.people) return;
       state.people = p;
     } else if (act === 'no') {
-      if (!has(state.no, v)) return;
-      rebuildWeeks(() => { state.no[v] = !state.no[v]; });
+      if (!NO_KEYS.includes(v)) return;
+      state.no[v] = !state.no[v];
+    } else if (act === 'whono') {
+      if (!NO_KEYS.includes(v) || !editWho(i, p => { p.no[v] = !p.no[v]; })) return;
     } else if (act === 'ws') {
       const w = Number(v);
       if (w === state.ws || !(w >= 0 && w <= 6)) return;
       rebuildWeeks(() => { state.ws = w; });
       sel.week = 0; sel.list = todayIndex() >= 5 ? 1 : 0;
     }
+    // меню собираем заново, только если изменилось то, что не едят все вместе:
+    // личное ограничение, которое уже есть в общих, или новый едок без ограничений меню не меняют
+    if (act !== 'ws' && JSON.stringify(noAll(state)) !== before) rebuildWeeks(() => {});
     touch(); render(); refreshSettings();
+  }
+  // имя едока сохраняем по мере ввода, без перерисовки; done — ввод закончен, показываем имя как сохранили
+  function nameInput(el, done) {
+    const i = Number(el.dataset.who);
+    if (!editWho(i, p => { p.name = cleanName(el.value); })) return;
+    if (done) el.value = state.who[i] ? state.who[i].name : '';
+    touch();
   }
 
   // ── нижний лист ──
@@ -2121,10 +2186,14 @@ const Core = (() => {
     } else if (a === 'copy') copyList(el);
     else if (a === 'nextlist') { sel.list = 1; if (tab === 'list') render(); else location.hash = '#list'; }
     else if (a === 'people' || a === 'no' || a === 'ws') changeSetting(a, el.dataset.v);
+    else if (a === 'whono') changeSetting(a, el.dataset.v, Number(el.dataset.who));
+    else if (a === 'whoopen') { whoOpen = true; refreshSettings(); const b = $('#whoBox'); if (b) b.focus(); }
   }
   function onChange(e) {
     const el = e.target;
-    if (!el || !el.matches || !el.matches('input[data-tick]') || !state) return;
+    if (!el || !el.matches || !state) return;
+    if (el.matches('input.who-name')) { nameInput(el, e.type === 'change'); return; }
+    if (e.type !== 'change' || !el.matches('input[data-tick]')) return;
     const w = state.weeks[el.dataset.wk];
     if (!w) return;
     // amt — сколько станет куплено с этой отметкой, had — сколько было куплено до неё
@@ -2141,6 +2210,7 @@ const Core = (() => {
       bound = true;
       document.addEventListener('click', onClick);
       document.addEventListener('change', onChange);
+      document.addEventListener('input', onChange);
       document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
       window.addEventListener('hashchange', route);
       document.addEventListener('visibilitychange', () => {
