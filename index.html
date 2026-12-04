@@ -121,6 +121,7 @@ button { font-family: inherit; color: inherit; }
 .note h3 { margin: 0 0 2px; font: 600 15px/1.35 var(--f-body); }
 .note p { margin: 0; }
 .note .btn { margin-top: 10px; }
+#sheetBody > .note:first-child { margin: 0 0 20px; }
 
 .btn {
   display: inline-block; padding: 12px 16px; border: 1.5px solid var(--rim); border-radius: 8px;
@@ -1751,7 +1752,7 @@ const Core = (() => {
   const ING_ORDER = Object.keys(RAW_ING);
 
   // ── что не едят ──
-  // Запрет — id вида или продукта, список запретов (no) — Set таких id. Вид закрывает всё, что в него входит:
+  // Запрет — id вида или продукта либо ключ блюда, список запретов (no) — Set таких id. Вид закрывает всё, что в него входит:
   // «Мясо и птица» — свинину, свинина — бекон. У каждого едока свой список: who — массив таких Set.
   // TREE — группы для выбора в настройках: [{id, n, whole, kinds: семейства, ings: продукты}].
   // «Приправы и прочее» — не вид еды, а остаток, поэтому целиком не исключается (whole).
@@ -1760,16 +1761,19 @@ const Core = (() => {
     kinds: Object.keys(KIND).filter(k => KIND[k].up === id),
     ings: ING_ORDER.filter(i => ING[i].kinds.has(id)),
   }));
-  const NO_ORDER = Object.keys(KIND).filter(id => id !== 'other').concat(ING_ORDER);
-  // запрет уже закрыт более общим: вид — родительским видом, продукт — любым из своих видов
-  const covered = (id, no) => (KIND[id] ? lineage(id).slice(1) : [...ING[id].kinds]).some(k => no.has(k));
+  // В тех же списках лежит запрет на блюдо целиком. У блюда и продукта бывает один id
+  // (pasulj — и фасоль, и суп из неё), поэтому блюдо записано в списке со своим префиксом.
+  const dishKey = id => 'dish:' + id;
+  const NO_ORDER = Object.keys(KIND).filter(id => id !== 'other').concat(ING_ORDER, RAW_DISH.map(d => dishKey(d.id)));
+  // запрет уже закрыт более общим: вид — родительским видом, продукт — любым из своих видов; блюдо не закрывает ничто
+  const covered = (id, no) => (KIND[id] ? lineage(id).slice(1) : ING[id] ? [...ING[id].kinds] : []).some(k => no.has(k));
   // список запретов из хранилища или после правки: только известные id, по порядку справочника,
   // без повторов и без того, что закрыто более общим запретом
   function cleanNo(list) {
     const no = new Set(Array.isArray(list) ? list : []);
     return NO_ORDER.filter(id => no.has(id) && !covered(id, no));
   }
-  const noName = id => { const n = (KIND[id] || ING[id]).n; return n[0].toUpperCase() + n.slice(1); };
+  const noName = id => { const n = (KIND[id] || ING[id] || BY[id.slice(5)]).n; return n[0].toUpperCase() + n.slice(1); };
   // продукт не едят: исключён он сам или один из его видов
   const banned = (g, no) => no.has(g.id) || covered(g.id, no);
 
@@ -1799,7 +1803,7 @@ const Core = (() => {
       prod: d.ing.some(([id]) => id === 'voce' || (ING[id] && ING[id].m)),
       // flesh: в блюде есть мясо, птица или рыба
       kinds, meat: kinds.has('meat'), fish: kinds.has('fish'), flesh: kinds.has('meat') || kinds.has('fish'),
-      sw: rules(d.sw),
+      sw: rules(d.sw), ban: dishKey(d.id),
     });
   });
   const BY = Object.create(null);
@@ -1876,8 +1880,11 @@ const Core = (() => {
     return { ing, edits, changes, split, meat: has('meat'), fish: has('fish'), flesh: has('meat') || has('fish') };
   }
   const NONE = [new Set()];
-  // блюдо годится в меню: по сезону и готовится для всех едоков
-  const allowed = (d, month, who) => d.months.includes(month) && !!fit(d, who, month);
+  // блюдо убрано из меню целиком: его не ест хоть один едок. В fit этого нет нарочно: блюдо, которое
+  // уже стоит в прошедшем дне, по-прежнему показываем с заменами продуктов
+  const dropped = (d, who) => who.some(no => no.has(d.ban));
+  // блюдо годится в меню: по сезону, не убрано и готовится для всех едоков
+  const allowed = (d, month, who) => d.months.includes(month) && !dropped(d, who) && !!fit(d, who, month);
   // план блюда, которое уже стоит в меню: если оно больше не годится (прошедший день), показываем как в рецепте
   const plan = (dish, who, month) => fit(dish, who, month) || fit(dish, NONE, month);
   const listed = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' и ' + a[a.length - 1]);
@@ -1909,7 +1916,7 @@ const Core = (() => {
   function generate(o) {
     const rand = rng(hash(o.key + '|' + (o.rr || 0)));
     const plans = new Map(), from = o.from || 0;
-    for (const x of DISHES) { const p = x.months.includes(o.month) && fit(x, o.who, o.month); if (p) plans.set(x, p); }
+    for (const x of DISHES) { const p = x.months.includes(o.month) && !dropped(x, o.who) && fit(x, o.who, o.month); if (p) plans.set(x, p); }
     const ok = DISHES.filter(x => plans.has(x));
     // P: блюдо, как его приготовят этим едокам (без замен то же, что в рецепте)
     const P = x => plans.get(x) || x;
@@ -2144,7 +2151,7 @@ const Core = (() => {
   // сезонные продукты, под которые в этом месяце есть блюда (с учётом ограничений)
   function inSeason(month, who) {
     const usedNow = new Set();
-    for (const d of DISHES) { const p = d.months.includes(month) && fit(d, who, month); if (p) for (const e of p.ing) usedNow.add(e.id); }
+    for (const d of DISHES) { const p = d.months.includes(month) && !dropped(d, who) && fit(d, who, month); if (p) for (const e of p.ing) usedNow.add(e.id); }
     const out = [];
     for (const id of ING_ORDER) {
       const g = ING[id];
@@ -2167,7 +2174,7 @@ const Core = (() => {
   return {
     SECTIONS, PLAN, KIND, ING, DISHES, BY, TREE, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
     generate, gaps, dayMeals, swapNext, shopping, fit, plan, cook, said, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
-    covered, cleanNo, noName, listed,
+    covered, cleanNo, noName, listed, dishKey, dropped,
   };
 })();
 
@@ -2189,7 +2196,7 @@ const Core = (() => {
   const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
   const LS = 'rucak.v1';
   const BASE = 4; // версия базы блюд: рецепты и правила замен в них
-  const VERSION = '1.4'; // версия приложения: меняется вместе с записью в CHANGELOG.md
+  const VERSION = '1.5'; // версия приложения: меняется вместе с записью в CHANGELOG.md
   const CHANGELOG = 'https://github.com/akamenskiy/Rucak/blob/main/CHANGELOG.md';
 
   const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
@@ -2199,7 +2206,7 @@ const Core = (() => {
   const now = () => new Date();
 
   // ── состояние ──
-  // no — что не едят все: список id видов и продуктов (Core.cleanNo);
+  // no — что не едят все: список id видов и продуктов и ключей блюд (Core.cleanNo);
   // who — едоки по порядку: необязательное имя и что не ест именно этот едок.
   // В who лежат только заполненные записи; действуют первые people из них.
   const QUICK = ['pork', 'fish', 'meat']; // частые запреты: в настройках всегда на виду
@@ -2624,7 +2631,7 @@ const Core = (() => {
   // поставить или снять запрет в общем списке (who < 0) или в списке едока
   function toggleNo(who, id) {
     const flip = no => C.cleanNo(no.includes(id) ? no.filter(x => x !== id) : no.concat(id));
-    if (!C.KIND[id] && !ING[id]) return false;
+    if (!C.cleanNo([id]).length) return false;
     if (who >= 0) return editWho(who, p => { p.no = flip(p.no); });
     state.no = flip(state.no);
     return true;
@@ -2664,7 +2671,7 @@ const Core = (() => {
     touch();
   }
 
-  // ── выбор «что не едим»: все виды и продукты по группам ──
+  // ── выбор «что не едим»: все виды и продукты по группам, за ними блюда ──
   // Открывается поверх настроек для общего списка (pickWho < 0) или для одного едока.
   // Чипы рисуем один раз, дальше только обновляем их состояние: так поиск и раскрытые группы не сбрасываются.
   let pickWho = -1;
@@ -2678,8 +2685,8 @@ const Core = (() => {
     const chip = (id, label, q, kind) => `<button class="chip${kind ? ' kind' : ''}" type="button" data-act="ex" data-ex="${id}" data-q="${esc(fold(q))}" aria-pressed="false">${esc(label)}</button>`;
     let h = `<div class="pick"><p class="pick-back"><button class="link" type="button" data-act="pickdone">‹ Настройки</button></p>
       <h2 class="sheet-title">${esc(title)}</h2>
-      <p class="hint">Отметьте продукты или целые группы: блюда с ними в меню не попадут.</p>
-      <input class="pick-q" type="search" id="pickQ" placeholder="Найти продукт" aria-label="Найти продукт" autocomplete="off" enterkeyhint="search">`;
+      <p class="hint">Отметьте продукты или целые группы: блюда с ними в меню не попадут. Отдельное блюдо можно убрать в группе «Блюда» в конце списка.</p>
+      <input class="pick-q" type="search" id="pickQ" placeholder="Найти продукт или блюдо" aria-label="Найти продукт или блюдо" autocomplete="off" enterkeyhint="search">`;
     for (const g of C.TREE) {
       // в группе из одного продукта («Яйца») выбирать внутри нечего: одна кнопка на всю группу
       const solo = !g.kinds.length && g.ings.length === 1;
@@ -2689,7 +2696,12 @@ const Core = (() => {
       h += `<details class="grp" data-q="${esc(fold(g.n))}"${g.whole && !solo ? ` data-whole="${g.id}"` : ''}><summary><span>${esc(g.n)}</span><span class="cnt"></span></summary>` +
         (wide ? `<div class="chips">${wide}</div>` : '') + (wide && each ? '<p class="pick-sub">Отдельные продукты</p>' : '') + each + '</details>';
     }
-    h += `<p class="hint" id="pickNone" hidden>Такого продукта в рецептах нет.</p><div id="pickWarn" aria-live="polite"></div>` +
+    // блюда целиком: по приёмам пищи, внутри по алфавиту
+    const byName = (a, b) => a.n.localeCompare(b.n, 'ru');
+    h += `<details class="grp" data-q="блюда"><summary><span>Блюда</span><span class="cnt"></span></summary>` +
+      [['Завтраки', d => d.B], ['Супы', d => d.soup], ['Обеды и ужины', d => !d.B && !d.soup]].map(([t, f]) =>
+        `<p class="pick-sub">${t}</p><div class="chips">${C.DISHES.filter(f).sort(byName).map(d => chip(d.ban, d.n, d.n + ' ' + (d.sr || ''))).join('')}</div>`).join('') + '</details>';
+    h += `<p class="hint" id="pickNone" hidden>В рецептах нет ни такого продукта, ни такого блюда.</p><div id="pickWarn" aria-live="polite"></div>` +
       `<div class="actions"><button class="btn" type="button" data-act="pickdone">Готово</button></div></div>`;
     openSheet(h, title, 'pick');
     syncPick();
@@ -2730,6 +2742,7 @@ const Core = (() => {
 
   // ── нижний лист ──
   function openSheet(html, label, kind) {
+    lastDrop = null;
     if (sheet.hidden) lastFocus = document.activeElement;
     sheetBody.innerHTML = html;
     sheet.setAttribute('aria-label', label);
@@ -2740,22 +2753,73 @@ const Core = (() => {
   }
   function closeSheet() {
     if (sheet.hidden) return;
+    lastDrop = null;
     sheet.hidden = true; sheetBody.innerHTML = ''; sheetKind = null;
     if (lastFocus && lastFocus.isConnected && lastFocus.focus) lastFocus.focus();
   }
-  function openRecipe(off, i) {
+  // note — что показать над рецептом (блюдо только что убрали из меню)
+  function openRecipe(off, i, note) {
     const { start, month, week } = weekCtx(off), s = week.slots[i];
     if (!s) return;
-    const dish = BY[s.id], d0 = C.addDays(start, s.d);
+    const dish = BY[s.id], d0 = C.addDays(start, s.d), gone = C.dropped(dish, bansOf(state));
     const days = week.slots.filter(x => x.m === 'B' && x.id === s.id).length;
     const when = s.m === 'B' && days > 1
       ? `${MEAL.B}, ${days} ${C.plural(days, 'раз', 'раза', 'раз')} за неделю`
       : `${MEAL[s.m]}, ${DOW[C.dow(d0)]} ${d0.getDate()} ${MON[d0.getMonth()]}${s.k === 2 ? ' и следующий день' : ''}`;
-    openSheet(`<div class="hero is-plain"><p class="status">${when}</p>` +
+    openSheet((note || '') + `<div class="hero is-plain"><p class="status">${when}</p>` +
       `<h2 class="dish${dish.n.length > 15 ? ' long' : ''}">${esc(dish.n)}</h2>${subHTML(dish)}${factsHTML(dish, s.k)}</div>${recipeHTML(dish, s.k, month)}` +
       (s.k === 2 && dish.keep ? noteHTML('rest', 'На второй день', `<p>${esc(dish.keep)}</p>`) : '') +
-      `<div class="actions"><button class="btn ghost" type="button" id="sheetSwap" data-act="swap" data-w="${off}" data-i="${i}">${s.m === 'B' ? 'Заменить этот завтрак' : 'Заменить блюдо'}</button></div>` +
-      (s.m === 'B' && days > 1 ? '<p class="hint">Завтрак заменится во все дни, где он стоит.</p>' : ''), dish.n, 'recipe');
+      `<div class="actions"><button class="btn ghost" type="button" id="sheetSwap" data-act="swap" data-w="${off}" data-i="${i}">${s.m === 'B' ? 'Заменить этот завтрак' : 'Заменить блюдо'}</button>` +
+      `<button class="btn ghost" type="button" id="sheetDrop" data-act="${gone ? 'undrop' : 'drop'}" data-id="${dish.id}" data-w="${off}" data-i="${i}">${gone ? 'Вернуть блюдо в меню' : 'Больше не предлагать'}</button></div>` +
+      (s.m === 'B' && days > 1 ? '<p class="hint">Завтрак заменится во все дни, где он стоит.</p>' : '') +
+      `<p class="hint">${gone ? 'Это блюдо убрано из меню: в новые недели оно не попадает.' : 'Заменить — только на этой неделе. Больше не предлагать — блюдо не появится и в следующих.'}</p>`, dish.n, 'recipe');
+  }
+
+  // ── блюдо, которое больше не предлагаем ──
+  // Запрет на блюдо кладём в общий список «Не едим», рядом с продуктами: там же его можно снять.
+  // lastDrop — как было до запрета: пока лист не закрыли и не открыли другой, запрет отменяется
+  // без следа, меню возвращается прежним.
+  let lastDrop = null;
+  const slotAt = (off, d, m) => weekCtx(off).week.slots.findIndex(x => x.d === d && x.m === m);
+  function dropDish(off, i) {
+    const s = weekCtx(off).week.slots[i], dish = s && BY[s.id];
+    if (!dish) return;
+    const snap = {
+      id: dish.id, at: { off, d: s.d, m: s.m }, no: state.no.slice(),
+      weeks: [0, 1].map(o => { const c = weekCtx(o); return [c.key, c.week.slots.map(x => Object.assign({}, x))]; }),
+    };
+    state.no = C.cleanNo(state.no.concat(dish.ban));
+    refitWeeks(); touch(); render();
+    // что теперь стоит на этом месте: другое блюдо, то же (прошедший день) или ничего (заменить нечем)
+    const j = slotAt(off, s.d, s.m), next = j >= 0 ? BY[weekCtx(off).week.slots[j].id] : null;
+    const what = !next ? 'Заменить его здесь нечем: подходящих блюд не осталось.'
+      : next === dish ? 'Здесь оно остаётся: прошедшие дни недели не меняются.'
+      : `Вместо него здесь теперь ${lower(next.n)}.`;
+    const note = noteHTML('', `Блюдо «${dish.n}» больше не появится в меню`,
+      `<p>${esc(what)} Убранное блюдо можно вернуть и позже: в настройках, в списке «Не едим».</p>` +
+      `<button class="btn ghost" type="button" id="sheetUndo" data-act="undrop" data-id="${dish.id}" data-w="${off}" data-i="${j}">Вернуть</button>`);
+    if (j >= 0) openRecipe(off, j, note); else openSheet(note, dish.n, 'recipe');
+    lastDrop = snap;
+    const b = $('#sheetUndo'); if (b) b.focus();
+  }
+  function undropDish(id, off, i) {
+    const dish = BY[id], s = weekCtx(off).week.slots[i];
+    if (!dish) return;
+    let at = s ? { off, d: s.d, m: s.m } : null;
+    if (lastDrop && lastDrop.id === id) {
+      at = lastDrop.at; state.no = lastDrop.no;
+      for (const [key, slots] of lastDrop.weeks) if (state.weeks[key]) state.weeks[key].slots = slots;
+    } else {
+      // запрет мог стоять и в общем списке, и у едоков: снимаем везде, иначе блюдо не вернётся
+      state.no = state.no.filter(x => x !== dish.ban);
+      state.who.forEach(p => { p.no = p.no.filter(x => x !== dish.ban); });
+      trimWho(state.who); refitWeeks();
+    }
+    touch(); render();
+    const j = at ? slotAt(at.off, at.d, at.m) : -1;
+    if (j < 0) { closeSheet(); return; }
+    openRecipe(at.off, j);
+    const b = $('#sheetDrop'); if (b) b.focus();
   }
 
   // ── отрисовка и события ──
@@ -2808,7 +2872,9 @@ const Core = (() => {
       week.b = BASE; // отметки не трогаем: купленное остаётся купленным
       touch(); render();
       const b = $('#reroll'); if (b) b.focus();
-    } else if (a === 'copy') copyList(el);
+    } else if (a === 'drop') dropDish(Number(el.dataset.w), Number(el.dataset.i));
+    else if (a === 'undrop') undropDish(el.dataset.id, Number(el.dataset.w), Number(el.dataset.i));
+    else if (a === 'copy') copyList(el);
     else if (a === 'nextlist') { sel.list = 1; if (tab === 'list') render(); else location.hash = '#list'; }
     else if (a === 'people' || a === 'ws') changeSetting(a, el.dataset.v);
     else if (a === 'no') changeSetting(a, el.dataset.v, el.dataset.who === undefined ? -1 : Number(el.dataset.who));
