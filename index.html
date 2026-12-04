@@ -159,6 +159,7 @@ li.mbig { cursor: default; }
   text-transform: uppercase; letter-spacing: -.005em; text-wrap: balance; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto;
 }
 .mb-name.long { font-size: clamp(36px, 11.5vw, 58px); }
+.skip { margin: 16px 0 0; }
 .cooknow { margin-top: 28px; }
 .cooknow > h2 { margin: 0; font: 900 30px/1 var(--f-display); letter-spacing: .005em; text-wrap: balance; }
 .cooknow > .dish-sub { margin-top: 8px; font-size: 15px; }
@@ -2175,7 +2176,8 @@ const Core = (() => {
   // блюдо подходит приёму пищи: супы только на обед, завтраки отдельно
   const fits = (x, m, k) => !x.B && x.k === k && (m === 'L' || !x.soup);
 
-  // o: {key, ws, month, who, lack, recent:Set, rr, keep, from} → слоты [{d, m, k, id}]
+  // o: {key, ws, month, who, lack, skip, recent:Set, rr, keep, from} → слоты [{d, m, k, id}]
+  // skip — дни недели, когда не готовят: готовки расставляем по плану с пропусками (planOf)
   // keep — прежние слоты недели: блюда, которые по-прежнему годятся, остаются на своих местах,
   // подбираем только замену остальным и пустые места. from — сколько дней недели уже прошло: их не трогаем
   function generate(o) {
@@ -2193,19 +2195,21 @@ const Core = (() => {
     // не больше четырёх блюд, где кому-то готовят порцию отдельно
     const vegMax = ok.some(x => P(x).meat) ? 3 : 99, splitMax = 4;
     let veg = 0, splits = 0;
-    const put = (d, m, k, x) => {
-      slots.push({ d, m, k, id: x.id });
+    const plan = planOf(o.skip);
+    // was — день, на который блюдо было назначено до переноса (см. skipDay)
+    const put = (d, m, k, x, was) => {
+      slots.push(was === undefined ? { d, m, k, id: x.id } : { d, m, k, id: x.id, o: was });
       usedIds.add(x.id); prim.add(x.vt[0]);
       x.vt.forEach(t => { all.add(t); line[m].add(t); });
       if (!P(x).flesh) veg++;
       if (P(x).split) splits++;
     };
     const stays = (d, x) => !!x && (d < from || ok.includes(x));
-    for (const [d, m, k] of PLAN) {
+    for (const [d, m, k] of plan) {
       const s = (o.keep || []).find(s => s.d === d && s.m === m && s.k === k && !usedIds.has(s.id) && stays(d, BY[s.id]));
-      if (s) put(d, m, k, BY[s.id]);
+      if (s) put(d, m, k, BY[s.id], s.o);
     }
-    for (const [d, m, k] of PLAN) {
+    for (const [d, m, k] of plan) {
       if (d < from || slots.some(s => s.d === d && s.m === m)) continue;
       const weekend = isWeekend(o.ws, d);
       let base = ok.filter(x => fits(x, m, k) && !usedIds.has(x.id) && (weekend || !x.long));
@@ -2269,10 +2273,47 @@ const Core = (() => {
       }
       slots.push({ d, m: 'B', k: 1, id: y.id });
     }
-    return slots.sort((a, b) => a.d - b.d || MEAL_ORDER[a.m] - MEAL_ORDER[b.m]);
+    return slots.sort(byDay);
   }
-  // сколько мест в неделе осталось без блюда, начиная с дня from: готовки из PLAN и завтраки
-  const gaps = (slots, from) => PLAN.filter(([d, m]) => d >= (from || 0) && !slots.some(s => s.d === d && s.m === m)).length +
+  const byDay = (a, b) => a.d - b.d || MEAL_ORDER[a.m] - MEAL_ORDER[b.m];
+
+  // ── день без готовки ──
+  // План готовок недели, в которой в дни skip не готовят. Готовки такого дня и все следующие переезжают
+  // на день позже и остаются в своём приёме пищи: обеденное блюдо — обеденным, суп — на обед.
+  // Что не помещается в неделю, выпадает; в последний день готовим на один раз.
+  // Назавтра после пропуска один приём пищи остаётся пустым: вчера не готовили, и доедать нечего.
+  function planOf(skip) {
+    let plan = PLAN;
+    for (const day of (skip || []).slice().sort((a, b) => a - b)) {
+      plan = plan.filter(([d]) => d < day).concat(plan.filter(([d]) => d >= day && d < 6).map(([d, m, k]) => [d + 1, m, d === 5 ? 1 : k]));
+    }
+    return plan;
+  }
+  // В день day не готовим: обед и ужин этого дня и всех следующих сдвигаем по новому плану, завтраки не трогаем.
+  // o у слота — день, на который блюдо было назначено сначала: по нему список покупок решает,
+  // покупать ли скоропортящееся «позже, свежим», и купленное заранее не превращается в некупленное.
+  // → { slots, cut: что выпало из недели }
+  function skipDay(slots, day) {
+    const out = [], cut = [];
+    for (const s of slots) {
+      if (s.m === 'B' || s.d < day) out.push(s);
+      else if (s.d >= 6) cut.push(s);
+      else out.push(Object.assign({}, s, { d: s.d + 1, k: s.d === 5 ? 1 : s.k, o: s.o === undefined ? s.d : s.o }));
+    }
+    return { slots: out.sort(byDay), cut };
+  }
+  // обратно: в день day всё-таки готовим. plan — план недели уже без этого пропуска.
+  // Освободившееся место в конце недели заполнит generate
+  function unskipDay(slots, day, plan) {
+    return slots.map(s => {
+      if (s.m === 'B' || s.d <= day) return s;
+      const d = s.d - 1, pos = plan.find(p => p[0] === d && p[1] === s.m), t = Object.assign({}, s, { d, k: pos ? pos[2] : s.k });
+      if (t.o !== undefined && t.o >= d) delete t.o;
+      return t;
+    }).sort(byDay);
+  }
+  // сколько мест в неделе осталось без блюда, начиная с дня from: готовки по плану недели и завтраки
+  const gaps = (slots, from, skip) => planOf(skip).filter(([d, m]) => d >= (from || 0) && !slots.some(s => s.d === d && s.m === m)).length +
     [0, 1, 2, 3, 4, 5, 6].filter(d => d >= (from || 0) && !slots.some(s => s.d === d && s.m === 'B')).length;
 
   // что едим в день di: {B, L, D} → {type: 'cook' | 'rest', s: слот, i: индекс слота}
@@ -2322,7 +2363,7 @@ const Core = (() => {
       for (const { id, q, part } of plan(shown(dish, lack), who, month).ing) {
         const g = ING[id];
         if (g.sec === 'pantry') { pantry.add(id); continue; }
-        const late = s.d >= 4 && g.per;
+        const late = (s.o === undefined ? s.d : s.o) >= 4 && g.per;
         const key = late ? id + '@late' : id;
         let e = map.get(key);
         if (!e) { e = { key, id, q: 0, late: -1 }; map.set(key, e); }
@@ -2445,7 +2486,7 @@ const Core = (() => {
   return {
     SECTIONS, PLAN, KIND, ING, DISHES, BY, TREE, months, ymd, addDays, dow, weekStart, diffDays, monthOf,
     generate, gaps, dayMeals, swapNext, shopping, fit, plan, cook, said, fmtCook, fmtAmount, plural, inSeason, seasonalIn, allowed, isWeekend,
-    covered, cleanNo, noName, listed, dishKey, dropped, GEAR, GEAR_ASK, GEAR_OPT, cleanLack, cleanHave, missing, view, shown, gearNames,
+    planOf, skipDay, unskipDay, covered, cleanNo, noName, listed, dishKey, dropped, GEAR, GEAR_ASK, GEAR_OPT, cleanLack, cleanHave, missing, view, shown, gearNames,
   };
 })();
 
@@ -2467,7 +2508,7 @@ const Core = (() => {
   const MEAL_L = { B: 'завтрак', L: 'обед', D: 'ужин' };
   const LS = 'rucak.v1';
   const BASE = 4; // версия базы блюд: рецепты и правила замен в них
-  const VERSION = '1.7'; // версия приложения: меняется вместе с записью в CHANGELOG.md
+  const VERSION = '1.8'; // версия приложения: меняется вместе с записью в CHANGELOG.md
   const CHANGELOG = 'https://github.com/akamenskiy/Rucak/blob/main/CHANGELOG.md';
 
   const view = $('#view'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
@@ -2521,8 +2562,11 @@ const Core = (() => {
         // блюд может быть меньше полной недели: при широких запретах часть мест остаётся пустой
         let ok = w.slots.length <= 16;
         for (const x of w.slots.slice(0, 16)) {
-          if (x && typeof x.id === 'string' && BY[x.id] && Number.isInteger(x.d) && x.d >= 0 && x.d <= 6 && (x.k === 1 || x.k === 2) && MEALS.includes(x.m) && (x.m === 'B') === BY[x.id].B) slots.push({ d: x.d, m: x.m, k: x.k, id: x.id });
-          else ok = false;
+          if (x && typeof x.id === 'string' && BY[x.id] && Number.isInteger(x.d) && x.d >= 0 && x.d <= 6 && (x.k === 1 || x.k === 2) && MEALS.includes(x.m) && (x.m === 'B') === BY[x.id].B) {
+            const slot = { d: x.d, m: x.m, k: x.k, id: x.id };
+            if (Number.isInteger(x.o) && x.o >= 0 && x.o < x.d) slot.o = x.o; // блюдо перенесено с этого дня
+            slots.push(slot);
+          } else ok = false;
         }
         if (!ok) continue; // неделя старого формата или с неизвестным блюдом: соберём заново
         // отметка хранит купленное количество; true — отметка прежнего формата, без количества
@@ -2542,7 +2586,9 @@ const Core = (() => {
           for (const e of C.shopping(slots, s.people, bansOf(s), C.monthOf(new Date(y, mo - 1, d))).items) need[e.key] = e.need;
           for (const tk of Object.keys(ticks)) if (ticks[tk] === true) { if (has(need, tk)) ticks[tk] = need[tk]; else delete ticks[tk]; }
         }
-        s.weeks[key] = { slots, rr: Number.isInteger(w.rr) && w.rr >= 0 && w.rr < 1000 ? w.rr : 0, b: Number.isInteger(w.b) && w.b >= 0 && w.b < 1000 ? w.b : 0, ticks };
+        // skip — дни недели, когда не готовили
+        const skip = Array.isArray(w.skip) ? [...new Set(w.skip.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].sort() : [];
+        s.weeks[key] = { slots, rr: Number.isInteger(w.rr) && w.rr >= 0 && w.rr < 1000 ? w.rr : 0, b: Number.isInteger(w.b) && w.b >= 0 && w.b < 1000 ? w.b : 0, ticks, skip };
       }
     }
     return s;
@@ -2607,7 +2653,7 @@ const Core = (() => {
     for (const k of Object.keys(state.weeks)) if (k !== key) for (const x of state.weeks[k].slots) s.add(x.id);
     return s;
   }
-  const genOpts = (key, start, rr) => ({ key, ws: state.ws, month: C.monthOf(start), who: bansOf(state), lack: lackOf(), recent: recentIds(key), rr: rr || 0 });
+  const genOpts = (key, start, rr, skip) => ({ key, ws: state.ws, month: C.monthOf(start), who: bansOf(state), lack: lackOf(), skip: skip || [], recent: recentIds(key), rr: rr || 0 });
   function prune() {
     const min = C.ymd(C.addDays(C.weekStart(now(), state.ws), -14));
     for (const k of Object.keys(state.weeks)) if (k < min) delete state.weeks[k];
@@ -2615,7 +2661,7 @@ const Core = (() => {
   function ensureWeek(key, start) {
     let w = state.weeks[key];
     if (!w) {
-      w = { slots: C.generate(genOpts(key, start, 0)), rr: 0, b: BASE, ticks: {} };
+      w = { slots: C.generate(genOpts(key, start, 0)), rr: 0, b: BASE, ticks: {}, skip: [] };
       state.weeks[key] = w; prune(); saveLocal();
     }
     return w;
@@ -2641,7 +2687,7 @@ const Core = (() => {
     const week = ensureWeek(C.ymd(start), start);
     const di = C.diffDays(start, date);
     const off = Math.round(C.diffDays(C.weekStart(now(), state.ws), start) / 7);
-    return { date, di, off, month: C.monthOf(start), meals: C.dayMeals(week.slots, di) };
+    return { date, di, off, week, month: C.monthOf(start), meals: C.dayMeals(week.slots, di) };
   }
   // что сегодня готовим из обеда и ужина: сначала блюдо на два дня
   function cooksOf(meals) {
@@ -2663,6 +2709,9 @@ const Core = (() => {
     return `<ul class="facts"><li><b>${fmtTime(dish.t)}</b>всего</li><li><b>${fmtTime(dish.a)}</b>у плиты</li>` +
       `<li><b>${k === 2 ? '2 дня' : '1 раз'}</b>на ${eaters(state.people)}</li></ul>`;
   }
+  // почему в дне di недели нет блюда на этот приём пищи
+  const holeText = (week, di, m) => (m === 'B' ? 'не запланировано' : week.skip.includes(di) ? 'не готовим'
+    : week.skip.includes(di - 1) ? 'доедать нечего' : 'не запланировано');
   const SZN = ' <em class="szn">сезон</em>';
   const tagHTML = t => ` <em class="tag">${t}</em>`;
   function recipeHTML(dish, k, month) {
@@ -2703,13 +2752,16 @@ const Core = (() => {
     let h = '<ol class="menu">';
     for (const m of MEALS) {
       const e = t.meals[m];
-      if (!e) { h += `<li class="mbig is-none"><span class="mb-top"><span class="mb-meal">${MEAL[m]}</span><span class="mb-st">не запланировано</span></span></li>`; continue; }
+      if (!e) { h += `<li class="mbig is-none"><span class="mb-top"><span class="mb-meal">${MEAL[m]}</span><span class="mb-st">${holeText(t.week, t.di, m)}</span></span></li>`; continue; }
       const dish = dishOf(e.s.id);
       h += `<li><button class="mbig is-${markOf(m, e)}" type="button" data-act="open" data-w="${t.off}" data-i="${e.i}">` +
         `<span class="mb-top"><span class="mb-meal">${MEAL[m]}</span><span class="mb-st">${statusText(m, e)}</span></span>` +
         `<span class="mb-name${dish.n.length > 16 ? ' long' : ''}">${esc(dish.n)}</span></button></li>`;
     }
     h += '</ol>';
+    // день без готовки: кнопка, а после неё — что из этого вышло и как вернуть
+    if (t.week.skip.includes(t.di)) h += skipNoteHTML(t, tm);
+    else if (cooksOf(t.meals).length) h += '<p class="skip"><button class="btn ghost" type="button" id="skipDay" data-act="skip">Сегодня не готовлю</button></p>';
     // с вечера: всё, что завтрашние блюда просят сделать заранее
     for (const c of cooksOf(tm.meals)) {
       if (c.dish.prep) h += noteHTML('hot', 'Сделать сегодня вечером', `<p>${esc(c.dish.prep)} Завтра на ${MEAL_L[c.m]}: ${esc(lower(c.dish.n))}.</p>`);
@@ -2732,6 +2784,46 @@ const Core = (() => {
     return h;
   }
 
+  // ── сегодня не готовлю ──
+  // Готовки сегодняшнего дня и все следующие переезжают на день позже (Core.skipDay), последняя выпадает из недели.
+  // lastSkip — что выпало: пока страницу не закрыли, «Всё-таки готовлю» возвращает и это блюдо.
+  let lastSkip = null;
+  function skipNoteHTML(t, tm) {
+    const L = [], names = list => C.listed(list.map(x => lower(dishOf(x.id).n)));
+    if (t.di < 6) {
+      const moved = cooksOf(tm.meals).filter(c => c.s.o !== undefined && c.s.o <= t.di);
+      if (moved.length) L.push(`Завтра готовим то, что было на сегодня: ${names(moved.map(c => c.s))}.`);
+      if (t.di < 5) L.push('Остальные готовки недели сдвинулись на день.');
+      const hole = ['L', 'D'].filter(m => !tm.meals[m]);
+      if (hole.length) L.push(`Завтра на ${hole.map(m => MEAL_L[m]).join(' и ')} готового не будет: доедать нечего.`);
+    }
+    const cut = lastSkip && lastSkip.key === weekKey(0) && lastSkip.day === t.di ? lastSkip.cut : [];
+    if (cut.length) L.push(`Из меню этой недели выпало: ${names(cut)}.`);
+    if (!L.length) L.push('Это была последняя готовка недели.');
+    return noteHTML('', 'Сегодня не готовим', `<p>${esc(L.join(' '))}</p><button class="btn ghost" type="button" id="unskipDay" data-act="unskip">Всё-таки готовлю</button>`);
+  }
+  function skipToday() {
+    const { key, week } = weekCtx(0), day = todayIndex();
+    if (week.skip.includes(day)) return;
+    const r = C.skipDay(week.slots, day);
+    week.slots = r.slots; week.skip = week.skip.concat(day).sort();
+    lastSkip = { key, day, cut: r.cut };
+    touch(); render();
+    const b = $('#unskipDay'); if (b) b.focus();
+  }
+  function unskipToday() {
+    const { start, key, week } = weekCtx(0), day = todayIndex();
+    if (!week.skip.includes(day)) return;
+    week.skip = week.skip.filter(d => d !== day);
+    const slots = C.unskipDay(week.slots, day, C.planOf(week.skip));
+    // выпавшее блюдо возвращаем на место, если ещё помним его; иначе место заполнит генератор
+    if (lastSkip && lastSkip.key === key && lastSkip.day === day) for (const c of lastSkip.cut) if (!slots.some(s => s.d === c.d && s.m === c.m)) slots.push(c);
+    week.slots = C.generate(Object.assign(genOpts(key, start, week.rr, week.skip), { keep: slots, from: day }));
+    lastSkip = null;
+    touch(); render();
+    const b = $('#skipDay'); if (b) b.focus();
+  }
+
   // ── экран «Неделя» ──
   function viewWeek() {
     const { start, month, week } = weekCtx(sel.week);
@@ -2745,7 +2837,7 @@ const Core = (() => {
       h += `<li class="dayrow"><span class="day${C.ymd(date) === today ? ' today' : ''}"><span class="wd">${DOW_S[C.dow(date)]}</span><span class="dn">${date.getDate()}</span></span><div class="meals">`;
       for (const m of MEALS) {
         const e = meals[m];
-        if (!e) { h += `<span class="mrow"><span class="mk"></span><span class="ml">${MEAL[m]}</span><span class="mn none">не запланировано</span></span>`; continue; }
+        if (!e) { h += `<span class="mrow"><span class="mk"></span><span class="ml">${MEAL[m]}</span><span class="mn none">${holeText(week, d, m)}</span></span>`; continue; }
         const dish = dishOf(e.s.id);
         h += `<button class="mrow" type="button" id="row-${d}-${m}" data-act="open" data-w="${sel.week}" data-i="${e.i}"><span class="mk ${markOf(m, e)}"></span>` +
           `<span class="ml">${MEAL[m]}</span><span class="mn">${esc(dish.n)}</span>${m !== 'B' && e.type === 'cook' && e.s.k === 2 ? '<span class="mx">на 2 дня</span>' : ''}</button>`;
@@ -2836,7 +2928,8 @@ const Core = (() => {
   function warnHTML() {
     const who = bansOf(state), lack = lackOf();
     if (!who.some(no => no.size) && !lack.size) return '';
-    if (C.gaps(weekCtx(0).week.slots, todayIndex()) + C.gaps(weekCtx(1).week.slots, 0)) {
+    const w0 = weekCtx(0).week, w1 = weekCtx(1).week;
+    if (C.gaps(w0.slots, todayIndex(), w0.skip) + C.gaps(w1.slots, 0, w1.skip)) {
       return noteHTML('hot', 'Под эти ограничения не хватает блюд', '<p>Часть дней в меню этой или следующей недели осталась без блюда.</p>');
     }
     const ok = C.DISHES.filter(d => C.allowed(d, weekCtx(0).month, who, lack)), main = ok.filter(d => !d.B).length, few = [];
@@ -2911,7 +3004,7 @@ const Core = (() => {
   function refitWeeks() {
     for (const off of [0, 1]) {
       const { start, key, week } = weekCtx(off);
-      week.slots = C.generate(Object.assign(genOpts(key, start, week.rr), { keep: week.slots, from: off ? 0 : todayIndex() }));
+      week.slots = C.generate(Object.assign(genOpts(key, start, week.rr, week.skip), { keep: week.slots, from: off ? 0 : todayIndex() }));
     }
   }
   // всё, что ограничивает меню: запреты каждого едока (общие вместе с личными, без закрытых более общими)
@@ -3161,11 +3254,13 @@ const Core = (() => {
       rerollArmed = 0;
       const { start, key, week } = weekCtx(Number(el.dataset.w));
       week.rr = (week.rr + 1) % 1000;
-      week.slots = C.generate(genOpts(key, start, week.rr));
+      week.slots = C.generate(genOpts(key, start, week.rr, week.skip));
       week.b = BASE; // отметки не трогаем: купленное остаётся купленным
       touch(); render();
       const b = $('#reroll'); if (b) b.focus();
-    } else if (a === 'drop') dropDish(Number(el.dataset.w), Number(el.dataset.i));
+    } else if (a === 'skip') skipToday();
+    else if (a === 'unskip') unskipToday();
+    else if (a === 'drop') dropDish(Number(el.dataset.w), Number(el.dataset.i));
     else if (a === 'undrop') undropDish(el.dataset.id, Number(el.dataset.w), Number(el.dataset.i));
     else if (a === 'copy') copyList(el);
     else if (a === 'nextlist') { sel.list = 1; if (tab === 'list') render(); else location.hash = '#list'; }
